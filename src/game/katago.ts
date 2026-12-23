@@ -259,8 +259,9 @@ export async function evaluate(
  * 入門は石の取り・守りを見落とすことがあり、上級はほぼ最善手寄りになる。
  */
 export const CPU_LEVELS = [
-  { name: '入門', temperature: 3.0, topK: 25, blunderRate: 0.2 },
-  { name: '初級', temperature: 1.4, topK: 15, blunderRate: 0.05 },
+  // 入門・初級は初心者でも勝てるよう、温度・候補範囲・見落とし率を大きめに
+  { name: '入門', temperature: 5.0, topK: 40, blunderRate: 0.35 },
+  { name: '初級', temperature: 2.0, topK: 20, blunderRate: 0.12 },
   { name: '中級', temperature: 0.55, topK: 8, blunderRate: 0 },
   { name: '上級', temperature: 0.18, topK: 5, blunderRate: 0 },
 ] as const
@@ -280,11 +281,24 @@ export function chooseCpuMove(
   const moves = result.policyMoves
   if (!moves.length) return null
 
-  // 終局判断: パス確率が十分高い／相手がパスして自分がリードしていればパス
+  // 終局判断: 良い手が残っていない／打つと自分を損なうだけならパスして終局へ。
+  // - passProb が最善手の確率以上 = KataGo自身がパスを最善と見ている
+  // - ownership の確定割合が高い = 盤面がほぼ決まっていて、残りは地の埋め合い
   const topProb = moves[0].prob
-  if (result.passProb > 0.6) return null
-  if (level >= 2 && result.passProb > 0.2 && result.passProb >= topProb) return null
-  if (opponentPassed && result.scoreLead > 1 && result.passProb > 0.02) return null
+  let settled = 0
+  for (const v of result.ownership) if (Math.abs(v) > 0.9) settled++
+  const settledRatio = settled / result.ownership.length
+  if (result.passProb > 0.5) return null
+  if (result.passProb >= topProb && result.passProb > 0.08) return null
+  if (settledRatio > 0.85 && result.passProb > 0.04) return null
+  if (settledRatio > 0.92 && topProb < 0.05) return null
+  if (opponentPassed) {
+    // 相手がパスしたら、大きく負けていて逆転の手が濃い場合を除き、
+    // パスして終局させる（両者パスで終局）
+    if (result.scoreLead > -1) return null
+    if (settledRatio > 0.7 && result.passProb > 0.02) return null
+    if (result.passProb >= topProb * 0.5) return null
+  }
 
   // 見落とし（弱いCPUのみ）: 全合法手から一様に選ぶ
   if (cfg.blunderRate > 0 && rng() < cfg.blunderRate) {

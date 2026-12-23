@@ -155,11 +155,85 @@ function scoreMoves(board: BoardState, color: Color, ko: Point | null, level: nu
   return moves.sort((a, b) => b.score - a.score)
 }
 
+/**
+ * 連が「死に石・助けても意味がない石」に見えるかの簡易判定。
+ * ownership（黒視点 +1..-1）があればそれを優先する:
+ * 自分の石なのに相手の地として確定している（平均が強く相手寄り）なら死に石。
+ * なければ、呼吸点に打って助けても呼吸点がほとんど増えず、
+ * 周りの相手の連に余裕がある小さい連を死に石とみなす（保守的に）。
+ */
+export function groupLooksDead(
+  board: BoardState,
+  stones: Point[],
+  color: Color,
+  ownershipBlack?: Float32Array | null,
+): boolean {
+  if (ownershipBlack && stones.length) {
+    const avg =
+      stones.reduce((s, p) => s + ownershipBlack[p.y * N + p.x], 0) / stones.length
+    // 黒石なのに白地として確定 / 白石なのに黒地として確定
+    if (color === 1 && avg < -0.55) return true
+    if (color === 2 && avg > 0.55) return true
+    return false
+  }
+  if (stones.length > 3) return false
+  const g = groupsOf(board, color).find((gr) =>
+    gr.stones.some((s) => s.x === stones[0].x && s.y === stones[0].y),
+  )
+  if (!g || g.liberties.length !== 1) return false
+  // 唯一の呼吸点に打って助けてみる
+  const lib = g.liberties[0]
+  const r = tryMove(board, lib.x, lib.y, color, null)
+  if (!r) return true // 助ける手自体が打てない
+  if (r.captured.length > 0) return false // 取れるなら生きる道がある
+  const saved = group(r.board, lib.x, lib.y)
+  if (saved.libs > 2) return false
+  // 周囲の相手の連に余裕があるか
+  const oppSeen = new Set<string>()
+  for (const s of saved.stones) {
+    for (const n of neighbors(s.x, s.y)) {
+      if (r.board[n.y][n.x] !== opponent(color)) continue
+      const k = `${n.x},${n.y}`
+      if (oppSeen.has(k)) continue
+      const og = group(r.board, n.x, n.y)
+      og.stones.forEach((p) => oppSeen.add(`${p.x},${p.y}`))
+      if (og.libs <= 3) return false // 相手も苦しいなら戦える
+    }
+  }
+  return true
+}
+
 /** 簡易CPU（白）の着手。打てる手がなければ null（パス）。level: 0入門〜3上級 */
-export function cpuChoose(board: BoardState, ko: Point | null, level: number): Point | null {
+export function cpuChoose(
+  board: BoardState,
+  ko: Point | null,
+  level: number,
+  opponentPassed = false,
+): Point | null {
   const moves = scoreMoves(board, 2, ko, level)
   if (!moves.length) return null
-  if (level === 0) return moves[Math.floor(Math.random() * Math.min(8, moves.length))]
+  // 終局判断（簡易）: 盤面がほぼ埋まり、どの手を打っても白の形勢が
+  // 良くならない（自分の地を埋めるだけ）ならパスする。
+  // 相手がパスした直後なら、もう少し早めにパスして終局させる。
+  let stones = 0
+  for (const row of board) for (const c of row) if (c !== 0) stones++
+  const settledAt = opponentPassed ? 44 : 56
+  if (stones >= settledAt) {
+    const before = estimate(board) // 黒視点。正なら白が負けている
+    let bestGain = -Infinity
+    for (const m of moves.slice(0, 12)) {
+      const r = tryMove(board, m.x, m.y, 2, ko)
+      if (!r) continue
+      bestGain = Math.max(bestGain, before - estimate(r.board))
+    }
+    // ダメ埋め（1目）しか残っていなければパスして終局へ進む
+    if (bestGain <= 1.01) return null
+  }
+  // 弱い側は上位手から広くランダムに選んで、初心者でも勝てる余地を作る
+  if (level === 0)
+    return moves[Math.floor(Math.random() * Math.min(20, moves.length))]
+  if (level === 1)
+    return moves[Math.floor(Math.random() * Math.min(6, moves.length))]
   return moves[0]
 }
 
