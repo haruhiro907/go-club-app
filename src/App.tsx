@@ -70,6 +70,8 @@ export default function App() {
   const lastPhase = useRef<Phase | null>(null)
   const [candidates, setCandidates] = useState<CandidateMark[]>([])
   const [ownership, setOwnership] = useState<Float32Array | null>(null)
+  // 警告マークの死に石判定・実況用に常時保持する ownership（黒視点、非表示）
+  const [liveOwnership, setLiveOwnership] = useState<Float32Array | null>(null)
   const [kataStatus, setKataStatus] = useState<KataGoStatus>(getKataGoStatus)
   const [evaluating, setEvaluating] = useState(false)
   const [kataScoreHist, setKataScoreHist] = useState<number[] | null>(null)
@@ -116,8 +118,9 @@ export default function App() {
     void (async () => {
       try {
         const r = await evaluate(g.board, 1, g.history, g.ko)
-        // 局面が進んだ・候補手/形勢ボタンで吹き出しが変わったら上書きしない
+        // 局面が進んだら捨てる。吹き出しが変わっていたら実況だけ上書きしない
         if (histLen !== gameRef.current.history.length) return
+        setLiveOwnership(r.ownership)
         if (sayRef.current !== shownText) return
         const top = r.candidates[0]
         const refined = makeCommentary(
@@ -128,6 +131,8 @@ export default function App() {
             winrate: r.winrate,
             topProb: top?.prob,
             topMove: top ? { x: top.x, y: top.y } : null,
+            candidates: r.candidates,
+            ownership: r.ownership,
           },
           lastPhase.current,
         )
@@ -149,12 +154,13 @@ export default function App() {
     cpuSeq.current++
     setGame(newGame())
     clearAssist()
+    setLiveOwnership(null)
     setKataScoreHist(null)
     setReviewOwnership(null)
     setThinking(false)
     setHighlight(null)
     lastPhase.current = 'opening'
-    setSay('よろしくね！序盤は隅や辺を広く打っていこう')
+    setSay('よろしくね！隅や辺を広く打っていこう')
     setScreen('match')
   }
 
@@ -206,7 +212,10 @@ export default function App() {
       } else {
         void preloadKataGo()
       }
-      if (!decided) pick = cpuChoose(g.board, g.ko, level)
+      if (!decided) {
+        const last = g.history[g.history.length - 1]
+        pick = cpuChoose(g.board, g.ko, level, !!last && 'pass' in last)
+      }
       await wait
       if (seq !== cpuSeq.current) return
       let next: Game
@@ -236,8 +245,13 @@ export default function App() {
       setGame(next)
       setThinking(false)
       if (next.passes >= 2) {
+        // 両者パスで終局
         setHighlight(null)
         void finish(next)
+      } else if (!pick) {
+        // CPUがパスした。プレイヤーもパスすれば終局することを伝える
+        setHighlight(null)
+        setSay('CPUがパスしたよ。もう打つところがなければ、パスで終局だよ')
       } else {
         updateCommentary(next)
       }
@@ -263,6 +277,7 @@ export default function App() {
     }
     setGame(next)
     clearAssist()
+    setLiveOwnership(null)
     setHighlight(null)
     setSay(
       r.captured.length
@@ -536,7 +551,8 @@ export default function App() {
           </div>
           <div className="boardwrap">
             <Board board={game.board} lastMove={game.lastMove} candidates={candidates}
-              ownership={ownership} showAtari highlight={highlight} onTap={tapBoard} />
+              ownership={ownership} atariOwnership={liveOwnership}
+              showAtari highlight={highlight} onTap={tapBoard} />
           </div>
           <div className="score">
             ● 黒の取石 {game.captures[1]}　・　○ 白の取石 {game.captures[2]}

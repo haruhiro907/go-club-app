@@ -1,5 +1,27 @@
 import { useEffect, useRef } from 'react'
-import { N, atariPoints, type BoardState, type Point } from '../game/go'
+import {
+  N,
+  groupLooksDead,
+  groupsOf,
+  type BoardState,
+  type Point,
+} from '../game/go'
+
+/** 警告マークを出すアタリ石（死に石・取る必要のない石は除く） */
+function warningPoints(
+  board: BoardState,
+  ownershipBlack?: Float32Array | null,
+): Point[] {
+  const pts: Point[] = []
+  for (const color of [1, 2] as const) {
+    for (const g of groupsOf(board, color)) {
+      if (g.liberties.length !== 1) continue
+      if (groupLooksDead(board, g.stones, color, ownershipBlack)) continue
+      pts.push(...g.stones)
+    }
+  }
+  return pts
+}
 
 export interface CandidateMark extends Point {
   prob?: number // 候補確率 0..1（KataGo policy）。あれば%表示
@@ -10,6 +32,8 @@ interface Props {
   lastMove?: Point | null
   candidates?: CandidateMark[]
   ownership?: Float32Array | null // 黒視点 +1(黒地)..-1(白地)。陣地ティント表示
+  // 警告マークの死に石判定用 ownership（黒視点）。表示用とは別に常時渡せる
+  atariOwnership?: Float32Array | null
   showAtari?: boolean
   // キャラが指し示す場所（危ない石・取れる石・急所）。パルスリングで強調する
   highlight?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' } | null
@@ -20,7 +44,7 @@ const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidates, ownership, showAtari, highlight, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, highlight, onTap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -198,10 +222,11 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
       ctx.stroke()
     }
     if (showAtari) {
-      // 自分の危ない石も、相手の取れそうな石も同じ「！」マークで点滅させる
+      // 自分の危ない石も、相手の取れそうな石も同じ「！」マークで点滅させる。
+      // ただし死に石・助けても意味がない石には出さない。
       const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 220)
-      for (const color of [1, 2] as const) {
-        for (const p of atariPoints(board, color)) {
+      {
+        for (const p of warningPoints(board, atariOwnership ?? ownership)) {
           const cx = PAD + p.x * STEP
           const cy = PAD + p.y * STEP
           ctx.strokeStyle = `rgba(229,72,77,${0.45 + 0.55 * pulse})`
@@ -232,13 +257,13 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
     }
     draw()
     const hasAtari =
-      showAtari && (atariPoints(board, 1).length > 0 || atariPoints(board, 2).length > 0)
+      showAtari && warningPoints(board, atariOwnership ?? ownership).length > 0
     if (hasAtari || highlight?.points.length) {
       const loop = () => { draw(); raf = requestAnimationFrame(loop) }
       raf = requestAnimationFrame(loop)
     }
     return () => cancelAnimationFrame(raf)
-  }, [board, lastMove, candidates, ownership, showAtari, highlight])
+  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, highlight])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return
