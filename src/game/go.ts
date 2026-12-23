@@ -168,6 +168,7 @@ export function groupLooksDead(
   color: Color,
   ownershipBlack?: Float32Array | null,
 ): boolean {
+  if (groupIsAlive(board, stones, color)) return false
   if (ownershipBlack && stones.length) {
     const avg =
       stones.reduce((s, p) => s + ownershipBlack[p.y * N + p.x], 0) / stones.length
@@ -212,12 +213,18 @@ export function cpuChoose(
 ): Point | null {
   const moves = scoreMoves(board, 2, ko, level)
   if (!moves.length) return null
+  // 相手がパスした終盤は、大きく負けていない限りパスして終局させる
+  {
+    let stones = 0
+    for (const row of board) for (const c of row) if (c !== 0) stones++
+    if (opponentPassed && stones >= 44 && estimate(board) < 10) return null
+  }
   // 終局判断（簡易）: 盤面がほぼ埋まり、どの手を打っても白の形勢が
   // 良くならない（自分の地を埋めるだけ）ならパスする。
   // 相手がパスした直後なら、もう少し早めにパスして終局させる。
   let stones = 0
   for (const row of board) for (const c of row) if (c !== 0) stones++
-  const settledAt = opponentPassed ? 44 : 56
+  const settledAt = opponentPassed ? 36 : 56
   if (stones >= settledAt) {
     const before = estimate(board) // 黒視点。正なら白が負けている
     let bestGain = -Infinity
@@ -226,8 +233,11 @@ export function cpuChoose(
       if (!r) continue
       bestGain = Math.max(bestGain, before - estimate(r.board))
     }
-    // ダメ埋め（1目）しか残っていなければパスして終局へ進む
+    // ダメ埋め（1目）しか残っていなければパスして終局へ進む。
+    // 相手がパスした直後は、寄せで少し得する程度（2目以下）でも
+    // パスして終局させる（大きく負けている場合を除く）。
     if (bestGain <= 1.01) return null
+    if (opponentPassed && bestGain <= 2.01 && before < 10) return null
   }
   // 弱い側は上位手から広くランダムに選んで、初心者でも勝てる余地を作る
   if (level === 0)
@@ -318,4 +328,40 @@ export function groupsOf(board: BoardState, color: Color): GroupInfo[] {
     }
   }
   return result
+}
+
+/**
+ * 空点が指定色の「眼」かどうかの判定。
+ * 上下左右がすべて自色の石（盤外は可）で、斜めの相手石が少なければ眼とみなす。
+ * 斜め判定は保守的にする（辺・隅の眼は斜めに相手石が1つでもあれば眼としない）。
+ */
+export function isEye(board: BoardState, x: number, y: number, color: Color): boolean {
+  if (board[y][x] !== 0) return false
+  for (const n of neighbors(x, y)) {
+    if (board[n.y][n.x] !== color) return false
+  }
+  let diagOpp = 0
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    const nx = x + dx
+    const ny = y + dy
+    if (nx < 0 || nx >= N || ny < 0 || ny >= N) continue
+    if (board[ny][nx] === opponent(color)) diagOpp++
+  }
+  const onEdge = x === 0 || y === 0 || x === N - 1 || y === N - 1
+  return onEdge ? diagOpp === 0 : diagOpp <= 1
+}
+
+/**
+ * 連が2眼で完全に生きているか。
+ * 生きている連には「取れるよ」「危ない」の主張を出さないための判定。
+ * 呼吸点が2つでも、それが両方とも眼なら生きている（弱い石ではない）。
+ */
+export function groupIsAlive(board: BoardState, stones: Point[], color: Color): boolean {
+  if (!stones.length) return false
+  const g = groupsOf(board, color).find((gr) =>
+    gr.stones.some((s) => s.x === stones[0].x && s.y === stones[0].y),
+  )
+  if (!g) return false
+  const eyes = g.liberties.filter((l) => isEye(board, l.x, l.y, color))
+  return eyes.length >= 2
 }

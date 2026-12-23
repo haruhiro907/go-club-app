@@ -3,7 +3,7 @@
 // 簡略化: シチョウ（ラダー）プレーン 14-17 は未実装（0埋め）、
 // 陣地プレーン 18/19 は簡易計算。核の検証（候補手・形勢が実用速度で出るか）用。
 import type { BoardState, Color, Move, Point } from './go'
-import { N, KOMI, opponent, tryMove } from './go'
+import { N, KOMI, groupsOf, opponent, tryMove } from './go'
 
 export const MODEL_URL =
   new URLSearchParams(location.search).get('model') ??
@@ -294,10 +294,13 @@ export function chooseCpuMove(
   if (settledRatio > 0.92 && topProb < 0.05) return null
   if (opponentPassed) {
     // 相手がパスしたら、大きく負けていて逆転の手が濃い場合を除き、
-    // パスして終局させる（両者パスで終局）
-    if (result.scoreLead > -1) return null
-    if (settledRatio > 0.7 && result.passProb > 0.02) return null
-    if (result.passProb >= topProb * 0.5) return null
+    // パスして終局させる（両者パスで終局）。
+    // 終盤は寄せで数目得する手が残っていても、相手のパスに合わせて
+    // 終局するのが自然なので、しきい値は緩めにする。
+    if (result.scoreLead > -10 && topProb < 0.6) return null
+    if (settledRatio > 0.55) return null
+    if (result.passProb > 0.01) return null
+    if (result.scoreLead > -3) return null
   }
 
   // 見落とし（弱いCPUのみ）: 全合法手から一様に選ぶ
@@ -328,4 +331,105 @@ export function scoreFromOwnership(result: KataGoResult, pla: Color): number {
   let sum = 0
   for (const v of result.ownership) sum += pla === 1 ? v : -v
   return sum - KOMI
+}
+
+export interface RankedCandidate extends Point {
+  prob: number // policy確率（元の候補確率）
+  scoreAfter: number // その手を打った後の目数差（打った側視点）
+  winrateAfter: number // その手を打った後の勝率（打った側視点）
+}
+
+export interface CandidateSearchResult {
+  base: KataGoResult
+  candidates: RankedCandidate[] // 上位3手（1手先評価で並べ替え済み）
+  passRecommended: boolean // パスが最善に見えるか（寄せ終わり）
+}
+
+/** 候補手の並べ替えスコア。1手先の目数差を主軸に、policy確率を少し足す。 */
+export function candidateRankScore(c: { prob: number; scoreAfter: number }): number {
+  return c.scoreAfter + 0.8 * c.prob
+}
+
+/**
+ * 候補手を1手先まで評価して並べ替える簡易探索。
+ * policyのみだと寄せで良い手を取りこぼすため、上位候補＋戦術的な手
+ * （取る手・助ける手・相手をアタリにする手）を実際に打ってみて、
+ * 打った後の目数差で順位を付け直す。
+ */
+export async function evaluateCandidates(
+  board: BoardState,
+  pla: Color,
+  history: Move[],
+  ko: Point | null,
+): Promise<CandidateSearchResult> {
+  const base = await evaluate(board, pla, history, ko)
+  const pool = new Map<string, { x: number; y: number; prob: number }>()
+  for (const m of base.policyMoves.slice(0, 6)) pool.set(`${m.x},${m.y}`, m)
+
+  // policy上位に入っていなくても、戦術的に大事な手は候補に足す
+  const extras: { x: number; y: number; prob: number; gain: number }[] = []
+  const ownAtariLibs = new Set(
+    groupsOf(board, pla)
+      .filter((g) => g.liberties.length === 1)
+      .map((g) => `${g.liberties[0].x},${g.liberties[0].y}`),
+  )
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (pool.has(`${x},${y}`)) continue
+      const r = tryMove(board, x, y, pla, ko)
+      if (!r) continue
+      let gain = r.captured.length * 2
+      if (ownAtariLibs.has(`${x},${y}`)) gain += 2
+      // 相手をアタリにする手
+      const putsAtari = groupsOf(r.board, opponent(pla)).some(
+        (g) =>
+          g.liberties.length === 1 &&
+          g.stones.some((s) => Math.abs(s.x - x) + Math.abs(s.y - y) === 1),
+      )
+      if (putsAtari) gain += 1
+      if (gain > 0) {
+        const prob =
+          base.policyMoves.find((m) => m.x === x && m.y === y)?.prob ?? 0
+        extras.push({ x, y, prob, gain })
+      }
+    }
+  }
+  extras
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, 4)
+    .forEach((m) => pool.set(`${m.x},${m.y}`, m))
+
+  const ranked: RankedCandidate[] = []
+  for (const m of pool.values()) {
+    const r = tryMove(board, m.x, m.y, pla, ko)
+    if (!r) continue
+    try {
+      const child = await evaluate(
+        r.board,
+        opponent(pla),
+        [...history, { x: m.x, y: m.y, color: pla }],
+        r.ko,
+      )
+      ranked.push({
+        x: m.x,
+        y: m.y,
+        prob: m.prob,
+        scoreAfter: -child.scoreLead,
+        winrateAfter: 1 - child.winrate,
+      })
+    } catch {
+      // 1手先評価に失敗した手はpolicy順のまま後ろに置く
+      ranked.push({ x: m.x, y: m.y, prob: m.prob, scoreAfter: -Infinity, winrateAfter: 0 })
+    }
+  }
+  ranked.sort((a, b) => candidateRankScore(b) - candidateRankScore(a))
+
+  // パスが最善に見えるか（寄せ終わり）:
+  // パス確率が高い、または最善手でも形勢がほとんど良くならない
+  const best = ranked[0]
+  const passRecommended =
+    base.passProb > 0.35 ||
+    (!!best && best.scoreAfter <= base.scoreLead + 0.3 && base.passProb > 0.08)
+
+  return { base, candidates: ranked.slice(0, 3), passRecommended }
 }

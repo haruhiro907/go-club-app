@@ -9,6 +9,7 @@
 import {
   N,
   estimate,
+  groupIsAlive,
   groupLooksDead,
   groupsOf,
   tryMove,
@@ -350,7 +351,7 @@ export function describeCandidate(
   // 候補手が相手のアタリ石を取る手なら、◎の石と結びつけて言う
   for (const g of groupsOf(board, 2)) {
     if (g.liberties.length !== 1) continue
-    if (groupLooksDead(board, g.stones, 2, ownership)) continue
+    if (groupLooksDead(board, g.stones, 2, ownership) || groupIsAlive(board, g.stones, 2)) continue
     const lib = g.liberties[0]
     if (lib.x === top.x && lib.y === top.y) {
       const n = g.stones.length
@@ -362,7 +363,7 @@ export function describeCandidate(
   // 候補手が自分のアタリ石を助ける手なら、その旨を言う
   for (const g of groupsOf(board, 1)) {
     if (g.liberties.length !== 1) continue
-    if (groupLooksDead(board, g.stones, 1, ownership)) continue
+    if (groupLooksDead(board, g.stones, 1, ownership) || groupIsAlive(board, g.stones, 1)) continue
     const lib = g.liberties[0]
     if (lib.x === top.x && lib.y === top.y) {
       return `金色の1位は${place}。危ない黒石を助ける手だよ`
@@ -397,7 +398,8 @@ export function makeCommentary(
     .filter(
       (g) =>
         g.liberties.length === 1 &&
-        !groupLooksDead(board, g.stones, 1, ownership),
+        !groupLooksDead(board, g.stones, 1, ownership) &&
+        !groupIsAlive(board, g.stones, 1),
     )
     .sort((a, b) => b.stones.length - a.stones.length)[0]
   // 相手のアタリ（取れるチャンス）— 既に死んでいる石は取る必要がない
@@ -405,7 +407,8 @@ export function makeCommentary(
     .filter(
       (g) =>
         g.liberties.length === 1 &&
-        !groupLooksDead(board, g.stones, 2, ownership),
+        !groupLooksDead(board, g.stones, 2, ownership) &&
+        !groupIsAlive(board, g.stones, 2),
     )
     .sort((a, b) => b.stones.length - a.stones.length)[0]
 
@@ -512,7 +515,8 @@ export function makeCommentary(
             (g) =>
               g.liberties.length === 2 &&
               g.stones.length >= 3 &&
-              !groupLooksDead(board, g.stones, 1, ownership),
+              !groupLooksDead(board, g.stones, 1, ownership) &&
+        !groupIsAlive(board, g.stones, 1),
           )
           .sort((a, b) => b.stones.length - a.stones.length)[0]
       : undefined
@@ -523,7 +527,8 @@ export function makeCommentary(
             (g) =>
               g.liberties.length === 2 &&
               g.stones.length >= 2 &&
-              !groupLooksDead(board, g.stones, 2, ownership),
+              !groupLooksDead(board, g.stones, 2, ownership) &&
+        !groupIsAlive(board, g.stones, 2),
           )
           .sort((a, b) => b.stones.length - a.stones.length)[0]
       : undefined

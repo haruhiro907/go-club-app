@@ -15,6 +15,7 @@ import {
 import {
   chooseCpuMove,
   evaluate,
+  evaluateCandidates,
   getKataGoStatus,
   preloadKataGo,
   scoreFromOwnership,
@@ -346,16 +347,18 @@ export default function App() {
     const histLen = game.history.length
     setEvaluating(true)
     try {
-      // 実況と同じ評価結果を使う（キャッシュ共有）
-      const r = await evaluateBlack(game)
+      // 候補手は1手先まで評価して並べ替える（寄せの精度対策）
+      const { base, candidates: top, passRecommended } =
+        await evaluateCandidates(game.board, 1, game.history, game.ko)
       if (histLen !== game.history.length) return
-      const top = r.candidates.slice(0, 3)
       setCandidates(top)
-      setLiveOwnership(r.ownership)
+      setLiveOwnership(base.ownership)
       setSay(
-        top.length
-          ? describeCandidate(game.board, top[0], r.ownership)
-          : '打てるところがないみたい',
+        passRecommended
+          ? 'もう大きなところはなさそう。パスで終局してもいいよ'
+          : top.length
+            ? describeCandidate(game.board, top[0], base.ownership)
+            : '打てるところがないみたい',
       )
       if (top.length) setHighlights([{ points: [top[0]], tone: 'focus' }])
     } catch {
