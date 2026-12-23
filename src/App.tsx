@@ -85,6 +85,7 @@ function ClubHome({ line, onTalk, onPlay, onFeedback, finished }: {
       </header>
 
       <section className="club-scene" aria-labelledby="club-heading">
+        <img className="club-room-art" src="/clubroom-day.jpg" alt="" />
         <div className="club-room-tag"><span />放課後の部室</div>
         <div className="club-portrait">
           {portraitMissing ? (
