@@ -7,20 +7,22 @@ import {
   type Point,
 } from '../game/go'
 
-/** 警告マークを出すアタリ石（死に石・取る必要のない石は除く） */
-function warningPoints(
+/** アタリ石の目印（死に石・取る必要のない石は除く）。
+ * 自分の黒石は警告の「！」、相手の白石は狙撃マーク「◎」で区別する。 */
+function atariMarks(
   board: BoardState,
   ownershipBlack?: Float32Array | null,
-): Point[] {
-  const pts: Point[] = []
+): { danger: Point[]; chance: Point[] } {
+  const danger: Point[] = []
+  const chance: Point[] = []
   for (const color of [1, 2] as const) {
     for (const g of groupsOf(board, color)) {
       if (g.liberties.length !== 1) continue
       if (groupLooksDead(board, g.stones, color, ownershipBlack)) continue
-      pts.push(...g.stones)
+      ;(color === 1 ? danger : chance).push(...g.stones)
     }
   }
-  return pts
+  return { danger, chance }
 }
 
 export interface CandidateMark extends Point {
@@ -35,8 +37,9 @@ interface Props {
   // 警告マークの死に石判定用 ownership（黒視点）。表示用とは別に常時渡せる
   atariOwnership?: Float32Array | null
   showAtari?: boolean
-  // キャラが指し示す場所（危ない石・取れる石・急所）。パルスリングで強調する
-  highlight?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' } | null
+  // キャラが指し示す場所（危ない石・取れる石・急所）。パルスリングで強調する。
+  // 複数同時に出せる（自分の危ない石＋相手の取れる石など）
+  highlights?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' }[] | null
   onTap?: (x: number, y: number) => void
 }
 
@@ -44,7 +47,7 @@ const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, highlight, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, highlights, onTap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -186,7 +189,8 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
         ctx.fillText(String(i + 1), bx, by + 0.5)
       })
     }
-    if (highlight?.points.length) {
+    for (const highlight of highlights ?? []) {
+      if (!highlight.points.length) continue
       // キャラの指し示し: 該当石に広がるパルスリング＋重心へのポインタ
       const colors = { danger: '229,72,77', chance: '46,196,120', focus: '255,217,77' }
       const rgb = colors[highlight.tone]
@@ -222,48 +226,91 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
       ctx.stroke()
     }
     if (showAtari) {
-      // 自分の危ない石も、相手の取れそうな石も同じ「！」マークで点滅させる。
-      // ただし死に石・助けても意味がない石には出さない。
+      // 自分の危ない黒石は赤い「！」バッジ、相手の取れる白石は
+      // 緑の狙撃マーク「◎」（同心円＋十字の照準）で区別する。
+      // どちらも死に石・助けても意味がない石には出さない。
       const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 220)
-      {
-        for (const p of warningPoints(board, atariOwnership ?? ownership)) {
-          const cx = PAD + p.x * STEP
-          const cy = PAD + p.y * STEP
-          ctx.strokeStyle = `rgba(229,72,77,${0.45 + 0.55 * pulse})`
-          ctx.lineWidth = 3
-          ctx.setLineDash([5, 4])
+      const marks = atariMarks(board, atariOwnership ?? ownership)
+      for (const p of marks.danger) {
+        const cx = PAD + p.x * STEP
+        const cy = PAD + p.y * STEP
+        ctx.strokeStyle = `rgba(229,72,77,${0.45 + 0.55 * pulse})`
+        ctx.lineWidth = 3
+        ctx.setLineDash([5, 4])
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.47, 0, 7)
+        ctx.stroke()
+        ctx.setLineDash([])
+        const bx = cx + STEP * 0.36
+        const by = cy - STEP * 0.36
+        const br = 9 + 2.5 * pulse
+        ctx.fillStyle = `rgba(229,72,77,${0.75 + 0.25 * pulse})`
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(bx, by, br, 0, 7)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#fff'
+        ctx.font = `bold ${Math.round(br * 1.25)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText('!', bx, by + 0.5)
+      }
+      for (const p of marks.chance) {
+        const cx = PAD + p.x * STEP
+        const cy = PAD + p.y * STEP
+        const rgb = '22,163,74'
+        // 狙撃マーク: 外側の照準リング（十字の刻み付き）＋内側の小円＋中心点
+        const R = STEP * (0.52 + 0.05 * pulse)
+        ctx.strokeStyle = `rgba(${rgb},${0.65 + 0.35 * pulse})`
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(cx, cy, R, 0, 7)
+        ctx.stroke()
+        ctx.lineWidth = 3.5
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           ctx.beginPath()
-          ctx.arc(cx, cy, STEP * 0.47, 0, 7)
+          ctx.moveTo(cx + dx * R * 0.78, cy + dy * R * 0.78)
+          ctx.lineTo(cx + dx * R * 1.22, cy + dy * R * 1.22)
           ctx.stroke()
-          ctx.setLineDash([])
-          const bx = cx + STEP * 0.36
-          const by = cy - STEP * 0.36
-          const br = 9 + 2.5 * pulse
-          ctx.fillStyle = `rgba(229,72,77,${0.75 + 0.25 * pulse})`
-          ctx.strokeStyle = '#fff'
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.arc(bx, by, br, 0, 7)
-          ctx.fill()
-          ctx.stroke()
-          ctx.fillStyle = '#fff'
-          ctx.font = `bold ${Math.round(br * 1.25)}px sans-serif`
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'middle'
-          ctx.fillText('!', bx, by + 0.5)
         }
+        ctx.lineWidth = 2.5
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.2, 0, 7)
+        ctx.stroke()
+        ctx.fillStyle = `rgba(${rgb},0.95)`
+        ctx.beginPath()
+        ctx.arc(cx, cy, 3.2, 0, 7)
+        ctx.fill()
+        // 右上の◎バッジ
+        const bx = cx + STEP * 0.38
+        const by = cy - STEP * 0.38
+        const br = 9.5 + 2 * pulse
+        ctx.fillStyle = `rgba(${rgb},${0.8 + 0.2 * pulse})`
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(bx, by, br, 0, 7)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = '#fff'
+        ctx.font = `bold ${Math.round(br * 1.15)}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText('◎', bx, by + 0.5)
       }
     }
     }
     draw()
-    const hasAtari =
-      showAtari && warningPoints(board, atariOwnership ?? ownership).length > 0
-    if (hasAtari || highlight?.points.length) {
+    const marks = showAtari ? atariMarks(board, atariOwnership ?? ownership) : null
+    const hasAtari = !!marks && marks.danger.length + marks.chance.length > 0
+    if (hasAtari || highlights?.some((h) => h.points.length)) {
       const loop = () => { draw(); raf = requestAnimationFrame(loop) }
       raf = requestAnimationFrame(loop)
     }
     return () => cancelAnimationFrame(raf)
-  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, highlight])
+  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, highlights])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return
