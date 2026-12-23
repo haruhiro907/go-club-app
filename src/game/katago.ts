@@ -12,7 +12,8 @@ export const MODEL_URL =
 export interface KataGoResult {
   winrate: number // 手番側の勝率 0..1
   scoreLead: number // 手番側から見た目数差
-  candidates: { x: number; y: number; prob: number }[]
+  candidates: { x: number; y: number; prob: number }[] // 上位5手
+  policyMoves: { x: number; y: number; prob: number }[] // 全合法手（確率降順、CPU着手サンプリング用）
   passProb: number
   ownership: Float32Array // N*N, 手番側視点 +1..-1
   backend: string
@@ -228,10 +229,10 @@ export async function evaluate(
     }
   let sum = Math.exp(passLogit - maxLogit)
   for (const l of logits) sum += Math.exp(l.logit - maxLogit)
-  const candidates = logits
+  const policyMoves = logits
     .map((l) => ({ x: l.x, y: l.y, prob: Math.exp(l.logit - maxLogit) / sum }))
     .sort((a, b) => b.prob - a.prob)
-    .slice(0, 5)
+  const candidates = policyMoves.slice(0, 5)
 
   const vmax = Math.max(...value)
   const vexp = [...value].map((v) => Math.exp(v - vmax))
@@ -241,10 +242,76 @@ export async function evaluate(
     winrate,
     scoreLead: 20 * score[2],
     candidates,
+    policyMoves,
     passProb: Math.exp(passLogit - maxLogit) / sum,
     ownership,
     backend,
     loadMs,
     evalMs,
   }
+}
+
+/**
+ * CPUの強さ設定。policy分布から温度サンプリングで着手を選ぶ。
+ * 弱いほど温度が高く（分布が平らになり、次善手・悪手も拾う）、
+ * 上位何手までを候補にするか（topK）も広げる。
+ * blunderRate は「見落とし」の再現で、全合法手から一様に選ぶ確率。
+ * 入門は石の取り・守りを見落とすことがあり、上級はほぼ最善手寄りになる。
+ */
+export const CPU_LEVELS = [
+  { name: '入門', temperature: 3.0, topK: 25, blunderRate: 0.2 },
+  { name: '初級', temperature: 1.4, topK: 15, blunderRate: 0.05 },
+  { name: '中級', temperature: 0.55, topK: 8, blunderRate: 0 },
+  { name: '上級', temperature: 0.18, topK: 5, blunderRate: 0 },
+] as const
+
+/**
+ * KataGo評価（CPU=白番視点）からCPUの着手を選ぶ。
+ * 戻り値 null はパス。合法手がなければパス。
+ * opponentPassed: 直前に相手がパスしたか（終局判断に使う）。
+ */
+export function chooseCpuMove(
+  result: KataGoResult,
+  level: number,
+  opponentPassed = false,
+  rng: () => number = Math.random,
+): Point | null {
+  const cfg = CPU_LEVELS[Math.min(Math.max(level, 0), CPU_LEVELS.length - 1)]
+  const moves = result.policyMoves
+  if (!moves.length) return null
+
+  // 終局判断: パス確率が十分高い／相手がパスして自分がリードしていればパス
+  const topProb = moves[0].prob
+  if (result.passProb > 0.6) return null
+  if (level >= 2 && result.passProb > 0.2 && result.passProb >= topProb) return null
+  if (opponentPassed && result.scoreLead > 1 && result.passProb > 0.02) return null
+
+  // 見落とし（弱いCPUのみ）: 全合法手から一様に選ぶ
+  if (cfg.blunderRate > 0 && rng() < cfg.blunderRate) {
+    const m = moves[Math.floor(rng() * moves.length)]
+    return { x: m.x, y: m.y }
+  }
+
+  // 温度サンプリング: 重み = prob^(1/T)
+  const pool = moves.slice(0, cfg.topK)
+  const weights = pool.map((m) => Math.pow(Math.max(m.prob, 1e-12), 1 / cfg.temperature))
+  const total = weights.reduce((a, b) => a + b, 0)
+  let r = rng() * total
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i]
+    if (r <= 0) return { x: pool[i].x, y: pool[i].y }
+  }
+  const last = pool[pool.length - 1]
+  return { x: last.x, y: last.y }
+}
+
+/**
+ * 終局時の目数差（黒−白、コミ込み）を ownership から数える。
+ * ownership は手番視点なので、黒視点に直して合計しコミを引く。
+ * 死に石は相手の地として数えられるため、簡易計算より正確。
+ */
+export function scoreFromOwnership(result: KataGoResult, pla: Color): number {
+  let sum = 0
+  for (const v of result.ownership) sum += pla === 1 ? v : -v
+  return sum - KOMI
 }
