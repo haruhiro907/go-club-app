@@ -237,12 +237,16 @@ export function cpuChoose(
   return moves[0]
 }
 
-/** アシスト候補手（黒のおすすめ） */
-export function candidateChoose(board: BoardState, ko: Point | null): Point | null {
+/** アシスト候補手（指定色のおすすめ、既定は黒） */
+export function candidateChoose(
+  board: BoardState,
+  ko: Point | null,
+  color: Color = 1,
+): Point | null {
   let best: ScoredMove | null = null
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const r = tryMove(board, x, y, 1, ko)
+      const r = tryMove(board, x, y, color, ko)
       if (!r) continue
       let score = r.captured.length * 10 + Math.random()
       for (const n of neighbors(x, y)) if (board[n.y][n.x] !== 0) score += 1.5
