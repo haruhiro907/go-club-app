@@ -24,6 +24,8 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
     if (!ctx) return
+    let raf = 0
+    const draw = () => {
     const wg = ctx.createLinearGradient(0, 0, SIZE, SIZE)
     wg.addColorStop(0, '#e8c877')
     wg.addColorStop(0.5, '#dcb35c')
@@ -33,7 +35,7 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
     if (ownership) {
       // 陣地はマスごとの色付けではなく、交点の値を補間した
       // 連続グラデーションで描く（9x9の小さい画像を滑らかに拡大）。
-      // 確定地に近いほど濃く。黒地は青系、白地は金色系（決定写真の雰囲気）。
+      // 確定地に近いほど濃く。黒地は赤色系、白地は青色系。
       const small = document.createElement('canvas')
       small.width = N
       small.height = N
@@ -46,11 +48,13 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
             const conf = Math.max(0, (Math.abs(v) - 0.03) / 0.97)
             const i = (y * N + x) * 4
             if (v > 0) {
-              img.data[i] = 35; img.data[i + 1] = 85; img.data[i + 2] = 215
-              img.data[i + 3] = Math.round(Math.pow(conf, 1.1) * 0.62 * 255)
+              // 黒の陣地は赤色系
+              img.data[i] = 228; img.data[i + 1] = 62; img.data[i + 2] = 52
+              img.data[i + 3] = Math.round(Math.pow(conf, 1.05) * 0.66 * 255)
             } else {
-              img.data[i] = 255; img.data[i + 1] = 176; img.data[i + 2] = 0
-              img.data[i + 3] = Math.round(Math.pow(conf, 0.9) * 0.78 * 255)
+              // 白の陣地は青色系
+              img.data[i] = 42; img.data[i + 1] = 108; img.data[i + 2] = 232
+              img.data[i + 3] = Math.round(Math.pow(conf, 0.95) * 0.72 * 255)
             }
           }
         }
@@ -79,15 +83,6 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
       ctx.beginPath()
       ctx.arc(PAD + x * STEP, PAD + y * STEP, 4, 0, 7)
       ctx.fill()
-    }
-    if (showAtari) {
-      ctx.strokeStyle = '#e5484d'
-      ctx.lineWidth = 3
-      for (const p of atariPoints(board, 1)) {
-        ctx.beginPath()
-        ctx.arc(PAD + p.x * STEP, PAD + p.y * STEP, STEP * 0.46, 0, 7)
-        ctx.stroke()
-      }
     }
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
@@ -118,25 +113,94 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
       ctx.stroke()
     }
     if (candidates?.length) {
-      candidates.forEach((c, i) => {
-        const top = i === 0
-        ctx.strokeStyle = top ? '#ffd94d' : 'rgba(255,217,77,.75)'
-        ctx.lineWidth = top ? 4 : 3
-        ctx.shadowColor = '#ffd94d'
-        ctx.shadowBlur = top ? 14 : 6
+      // 1位・2位・3位がひと目で分かるランクデザイン（金・銀・銅メダル）
+      const medals = [
+        { ring: '#ffd94d', badge: '#e3b954', text: '#3a2a08', r: 0.44, glow: 16 },
+        { ring: '#e8edf5', badge: '#c3ccd9', text: '#2c3442', r: 0.39, glow: 8 },
+        { ring: '#e0a06a', badge: '#c97e45', text: '#3a2008', r: 0.35, glow: 5 },
+      ]
+      candidates.slice(0, 3).forEach((c, i) => {
+        const m = medals[i]
+        const cx = PAD + c.x * STEP
+        const cy = PAD + c.y * STEP
+        ctx.strokeStyle = m.ring
+        ctx.lineWidth = i === 0 ? 4.5 : 3.5
+        ctx.shadowColor = m.ring
+        ctx.shadowBlur = m.glow
         ctx.beginPath()
-        ctx.arc(PAD + c.x * STEP, PAD + c.y * STEP, STEP * (top ? 0.42 : 0.36), 0, 7)
+        ctx.arc(cx, cy, STEP * m.r, 0, 7)
         ctx.stroke()
-        ctx.shadowBlur = 0
-        if (c.prob !== undefined) {
-          ctx.fillStyle = '#3a2a08'
-          ctx.font = `bold ${top ? 15 : 12}px sans-serif`
+        if (i === 0) {
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(cx, cy, STEP * 0.32, 0, 7)
+          ctx.stroke()
+          ctx.shadowBlur = 0
+          ctx.fillStyle = '#ffd94d'
+          ctx.font = 'bold 17px sans-serif'
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
-          ctx.fillText(`${Math.round(c.prob * 100)}%`, PAD + c.x * STEP, PAD + c.y * STEP)
+          ctx.fillText('✦', cx, cy)
         }
+        ctx.shadowBlur = 0
+        // 順位バッジ（右上）
+        const bx = cx + STEP * 0.34
+        const by = cy - STEP * 0.34
+        ctx.fillStyle = m.badge
+        ctx.strokeStyle = '#fff8e6'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(bx, by, i === 0 ? 11 : 9.5, 0, 7)
+        ctx.fill()
+        ctx.stroke()
+        ctx.fillStyle = m.text
+        ctx.font = `bold ${i === 0 ? 13 : 11}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(String(i + 1), bx, by + 0.5)
       })
     }
+    if (showAtari) {
+      // 自分の危ない石も、相手の取れそうな石も同じ「！」マークで点滅させる
+      const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 220)
+      for (const color of [1, 2] as const) {
+        for (const p of atariPoints(board, color)) {
+          const cx = PAD + p.x * STEP
+          const cy = PAD + p.y * STEP
+          ctx.strokeStyle = `rgba(229,72,77,${0.45 + 0.55 * pulse})`
+          ctx.lineWidth = 3
+          ctx.setLineDash([5, 4])
+          ctx.beginPath()
+          ctx.arc(cx, cy, STEP * 0.47, 0, 7)
+          ctx.stroke()
+          ctx.setLineDash([])
+          const bx = cx + STEP * 0.36
+          const by = cy - STEP * 0.36
+          const br = 9 + 2.5 * pulse
+          ctx.fillStyle = `rgba(229,72,77,${0.75 + 0.25 * pulse})`
+          ctx.strokeStyle = '#fff'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(bx, by, br, 0, 7)
+          ctx.fill()
+          ctx.stroke()
+          ctx.fillStyle = '#fff'
+          ctx.font = `bold ${Math.round(br * 1.25)}px sans-serif`
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText('!', bx, by + 0.5)
+        }
+      }
+    }
+    }
+    draw()
+    const hasAtari =
+      showAtari && (atariPoints(board, 1).length > 0 || atariPoints(board, 2).length > 0)
+    if (hasAtari) {
+      const loop = () => { draw(); raf = requestAnimationFrame(loop) }
+      raf = requestAnimationFrame(loop)
+    }
+    return () => cancelAnimationFrame(raf)
   }, [board, lastMove, candidates, ownership, showAtari])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
