@@ -15,9 +15,11 @@ import {
   type Point,
 } from './game/go'
 import {
+  chooseCpuMove,
   evaluate,
   getKataGoStatus,
   preloadKataGo,
+  scoreFromOwnership,
   subscribeKataGoStatus,
   type KataGoStatus,
 } from './game/katago'
@@ -69,6 +71,7 @@ export default function App() {
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [revIdx, setRevIdx] = useState(0)
   const timer = useRef<number | undefined>(undefined)
+  const cpuSeq = useRef(0) // 投了・再開で古いCPU思考を無効化する
 
   const show = (msg: string) => {
     setToast(msg)
@@ -90,6 +93,7 @@ export default function App() {
 
   const startMatch = () => {
     window.clearTimeout(timer.current)
+    cpuSeq.current++
     setGame(newGame())
     clearAssist()
     setKataScoreHist(null)
@@ -99,22 +103,57 @@ export default function App() {
     setScreen('match')
   }
 
-  const finish = (g: Game) => {
-    const diff = estimate(g.board)
+  // 終局判定。KataGoが使えれば ownership で数え、だめなら簡易計算
+  const finish = async (g: Game) => {
+    const seq = cpuSeq.current
+    let diff = estimate(g.board)
+    let judgedByKata = false
+    if (getKataGoStatus() === 'ready') {
+      try {
+        const r = await evaluate(g.board, 1, g.history, g.ko)
+        diff = scoreFromOwnership(r, 1)
+        judgedByKata = true
+      } catch {
+        // 簡易計算のまま
+      }
+    }
+    if (seq !== cpuSeq.current) return
     const abs = Math.abs(diff).toFixed(1)
+    const note = judgedByKata ? '（KataGo判定）' : ''
     setResult(
       diff >= 0
-        ? { title: `黒の${abs}目勝ち！`, text: 'やったね！いい対局だったよ' }
-        : { title: `白の${abs}目勝ち`, text: '惜しかったね。振り返りで分かれ目を見よう' },
+        ? { title: `黒の${abs}目勝ち！`, text: `やったね！いい対局だったよ${note}` }
+        : { title: `白の${abs}目勝ち`, text: `惜しかったね。振り返りで分かれ目を見よう${note}` },
     )
     setScreen('end')
   }
 
-  // プレイヤー（黒）の手のあと、CPU（白）が打つ
+  // プレイヤー（黒）の手のあと、CPU（白）が打つ。
+  // KataGo準備OKなら policy サンプリング（強さで温度が変わる）、
+  // 未読み込み・失敗時は簡易CPUにフォールバックして対局を止めない。
   const cpuTurn = (g: Game) => {
     setThinking(true)
-    timer.current = window.setTimeout(() => {
-      const pick = cpuChoose(g.board, g.ko, level)
+    const seq = ++cpuSeq.current
+    void (async () => {
+      // 考えてる感のための最小待ち（評価と並行）
+      const wait = new Promise((res) => { timer.current = window.setTimeout(res, 450) })
+      let pick: Point | null = null
+      let decided = false
+      if (getKataGoStatus() === 'ready') {
+        try {
+          const last = g.history[g.history.length - 1]
+          const r = await evaluate(g.board, 2, g.history, g.ko)
+          pick = chooseCpuMove(r, level, !!last && 'pass' in last)
+          decided = true
+        } catch {
+          decided = false
+        }
+      } else {
+        void preloadKataGo()
+      }
+      if (!decided) pick = cpuChoose(g.board, g.ko, level)
+      await wait
+      if (seq !== cpuSeq.current) return
       let next: Game
       if (!pick) {
         next = {
@@ -141,8 +180,8 @@ export default function App() {
       }
       setGame(next)
       setThinking(false)
-      if (next.passes >= 2) finish(next)
-    }, 450)
+      if (next.passes >= 2) void finish(next)
+    })()
   }
 
   const tapBoard = (x: number, y: number) => {
@@ -180,12 +219,13 @@ export default function App() {
     setGame(next)
     clearAssist()
     setSay('パスしたね')
-    if (next.passes >= 2) finish(next)
+    if (next.passes >= 2) void finish(next)
     else cpuTurn(next)
   }
 
   const resign = () => {
     window.clearTimeout(timer.current)
+    cpuSeq.current++
     setThinking(false)
     setResult({ title: '投了', text: 'おつかれさま。振り返りで次に活かそう！' })
     setScreen('end')
@@ -433,11 +473,11 @@ export default function App() {
             {evaluating
               ? 'KataGo評価中…'
               : kataStatus === 'ready'
-                ? 'KataGo準備OK（候補手・形勢・陣地表示）'
+                ? 'KataGo準備OK（CPU着手・候補手・形勢・陣地表示）'
                 : kataStatus === 'loading'
-                  ? 'KataGo読み込み中…（その間は簡易評価でアシスト）'
+                  ? 'KataGo読み込み中…（その間は簡易CPU・簡易評価）'
                   : kataStatus === 'error'
-                    ? 'KataGo読み込み失敗（簡易評価でアシスト中）'
+                    ? 'KataGo読み込み失敗（簡易CPU・簡易評価で対局中）'
                     : 'KataGo待機中'}
           </div>
           <div className="legend">
