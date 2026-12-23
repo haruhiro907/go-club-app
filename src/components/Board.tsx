@@ -11,6 +11,8 @@ interface Props {
   candidates?: CandidateMark[]
   ownership?: Float32Array | null // 黒視点 +1(黒地)..-1(白地)。陣地ティント表示
   showAtari?: boolean
+  // キャラが指し示す場所（危ない石・取れる石・急所）。パルスリングで強調する
+  highlight?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' } | null
   onTap?: (x: number, y: number) => void
 }
 
@@ -18,7 +20,7 @@ const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidates, ownership, showAtari, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, showAtari, highlight, onTap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -160,6 +162,41 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
         ctx.fillText(String(i + 1), bx, by + 0.5)
       })
     }
+    if (highlight?.points.length) {
+      // キャラの指し示し: 該当石に広がるパルスリング＋重心へのポインタ
+      const colors = { danger: '229,72,77', chance: '46,196,120', focus: '255,217,77' }
+      const rgb = colors[highlight.tone]
+      const t = (performance.now() % 1100) / 1100
+      for (const p of highlight.points) {
+        const cx = PAD + p.x * STEP
+        const cy = PAD + p.y * STEP
+        ctx.strokeStyle = `rgba(${rgb},${0.9 - 0.65 * t})`
+        ctx.lineWidth = 3.5
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * (0.5 + 0.28 * t), 0, 7)
+        ctx.stroke()
+        ctx.strokeStyle = `rgba(${rgb},0.95)`
+        ctx.lineWidth = 2.5
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.52, 0, 7)
+        ctx.stroke()
+      }
+      // 重心の上に小さな▼ポインタ（点滅と連動して上下する）
+      const gx = highlight.points.reduce((s, p) => s + p.x, 0) / highlight.points.length
+      const gy = Math.min(...highlight.points.map((p) => p.y))
+      const px = PAD + gx * STEP
+      const py = PAD + gy * STEP - STEP * 0.78 + Math.sin(performance.now() / 240) * 3
+      ctx.fillStyle = `rgba(${rgb},0.98)`
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(px - 8, py - 10)
+      ctx.lineTo(px + 8, py - 10)
+      ctx.lineTo(px, py + 2)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
     if (showAtari) {
       // 自分の危ない石も、相手の取れそうな石も同じ「！」マークで点滅させる
       const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 220)
@@ -196,12 +233,12 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
     draw()
     const hasAtari =
       showAtari && (atariPoints(board, 1).length > 0 || atariPoints(board, 2).length > 0)
-    if (hasAtari) {
+    if (hasAtari || highlight?.points.length) {
       const loop = () => { draw(); raf = requestAnimationFrame(loop) }
       raf = requestAnimationFrame(loop)
     }
     return () => cancelAnimationFrame(raf)
-  }, [board, lastMove, candidates, ownership, showAtari])
+  }, [board, lastMove, candidates, ownership, showAtari, highlight])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return

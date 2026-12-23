@@ -201,3 +201,43 @@ export function stateAt(history: Move[], idx: number): { board: BoardState; ko: 
 export function boardAt(history: Move[], idx: number): BoardState {
   return stateAt(history, idx).board
 }
+
+export interface GroupInfo {
+  stones: Point[]
+  liberties: Point[] // 呼吸点（重複なし）
+}
+
+/** 指定色の全ての石のまとまり（連）と呼吸点を返す */
+export function groupsOf(board: BoardState, color: Color): GroupInfo[] {
+  const result: GroupInfo[] = []
+  const seen = new Set<string>()
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (board[y][x] !== color || seen.has(`${x},${y}`)) continue
+      const stones: Point[] = []
+      const libSet = new Set<string>()
+      const liberties: Point[] = []
+      const stack: Point[] = [{ x, y }]
+      while (stack.length) {
+        const p = stack.pop()!
+        const key = `${p.x},${p.y}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        stones.push(p)
+        for (const n of neighbors(p.x, p.y)) {
+          if (board[n.y][n.x] === 0) {
+            const lk = `${n.x},${n.y}`
+            if (!libSet.has(lk)) {
+              libSet.add(lk)
+              liberties.push(n)
+            }
+          } else if (board[n.y][n.x] === color && !seen.has(`${n.x},${n.y}`)) {
+            stack.push(n)
+          }
+        }
+      }
+      result.push({ stones, liberties })
+    }
+  }
+  return result
+}
