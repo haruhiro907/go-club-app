@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Board, { type CandidateMark } from './components/Board'
+import ReviewScreen from './screens/ReviewScreen'
 import {
-  boardAt,
   candidateChoose,
   cpuChoose,
   emptyBoard,
   estimate,
-  stateAt,
   tryMove,
   type BoardState,
   type Move,
@@ -74,12 +73,9 @@ export default function App() {
   const [liveOwnership, setLiveOwnership] = useState<Float32Array | null>(null)
   const [kataStatus, setKataStatus] = useState<KataGoStatus>(getKataGoStatus)
   const [evaluating, setEvaluating] = useState(false)
-  const [kataScoreHist, setKataScoreHist] = useState<number[] | null>(null)
-  const [reviewOwnership, setReviewOwnership] = useState<Float32Array | null>(null)
   const [thinking, setThinking] = useState(false)
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
-  const [revIdx, setRevIdx] = useState(0)
   const gameRef = useRef(game)
   gameRef.current = game
   const sayRef = useRef(say)
@@ -177,8 +173,6 @@ export default function App() {
     clearAssist()
     setLiveOwnership(null)
     evalCache.current = null
-    setKataScoreHist(null)
-    setReviewOwnership(null)
     setThinking(false)
     setHighlights(null)
     lastPhase.current = 'opening'
@@ -417,89 +411,6 @@ export default function App() {
     }
   }
 
-  // ---- 振り返り ----
-  // KataGo評価が揃った手から目数差グラフを差し替える（未評価の手は簡易評価のまま）
-  const displayHist = kataScoreHist ?? game.scoreHist
-  const turningPoint = useMemo(() => {
-    let tp = 0
-    let big = 0
-    for (let i = 1; i < displayHist.length; i++) {
-      const d = Math.abs(displayHist[i] - displayHist[i - 1])
-      if (d > big) { big = d; tp = i }
-    }
-    return tp
-  }, [displayHist])
-
-  useEffect(() => {
-    if (screen !== 'review') return
-    if (kataStatus !== 'ready') {
-      void preloadKataGo()
-      return
-    }
-    let cancelled = false
-    ;(async () => {
-      const hist = [...game.scoreHist]
-      for (let i = 0; i <= game.history.length; i++) {
-        if (cancelled) return
-        const { board, ko } = stateAt(game.history, i)
-        const pla = i % 2 === 0 ? 1 : 2
-        try {
-          const r = await evaluate(board, pla as 1 | 2, game.history.slice(0, i), ko)
-          hist[i] = pla === 1 ? r.scoreLead : -r.scoreLead // 黒視点に統一
-          if (!cancelled) setKataScoreHist([...hist])
-        } catch {
-          return // 失敗したら簡易評価のグラフのまま
-        }
-      }
-    })()
-    return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, kataStatus, game.history])
-
-  // 振り返り中の現在手の陣地（ownership）を薄く表示
-  useEffect(() => {
-    if (screen !== 'review' || kataStatus !== 'ready') return
-    let cancelled = false
-    const t = window.setTimeout(async () => {
-      const { board, ko } = stateAt(game.history, revIdx)
-      const pla = revIdx % 2 === 0 ? 1 : 2
-      try {
-        const r = await evaluate(board, pla as 1 | 2, game.history.slice(0, revIdx), ko)
-        if (cancelled) return
-        // 手番視点 → 黒視点に変換
-        setReviewOwnership(
-          pla === 1 ? r.ownership : r.ownership.map((v) => -v),
-        )
-      } catch {
-        if (!cancelled) setReviewOwnership(null)
-      }
-    }, 150)
-    return () => { cancelled = true; window.clearTimeout(t) }
-  }, [screen, kataStatus, revIdx, game.history])
-
-  const reviewBoard = useMemo(() => boardAt(game.history, revIdx), [game.history, revIdx])
-  const reviewLast = useMemo<Point | null>(() => {
-    if (revIdx === 0) return null
-    const h = game.history[revIdx - 1]
-    return 'pass' in h ? null : { x: h.x, y: h.y }
-  }, [game.history, revIdx])
-
-  const graphPoints = useMemo(() => {
-    const max = Math.max(10, ...displayHist.map(Math.abs))
-    return displayHist
-      .map((v, i) => {
-        const px = displayHist.length < 2 ? 4 : (i / (displayHist.length - 1)) * 390 + 4
-        const py = 45 - (v / max) * 38
-        return `${px},${py}`
-      })
-      .join(' ')
-  }, [displayHist])
-
-  const openReview = () => {
-    setRevIdx(game.history.length)
-    setScreen('review')
-  }
-
   return (
     <div className="phone">
       {screen === 'home' && (
@@ -628,53 +539,20 @@ export default function App() {
             <b>新しい表情が解放された！</b>
             <div className="bar"><i className="full" /></div>
           </div>
-          <button className="bigbtn" onClick={openReview}>振り返る</button>
+          <button className="bigbtn" onClick={() => setScreen('review')}>振り返る</button>
           <button className="subbtn" onClick={startMatch}>もう一局</button>
           <button className="subbtn" onClick={() => setScreen('home')}>ホームへ</button>
         </div>
       )}
 
       {screen === 'review' && (
-        <div className="match-screen">
-          <div className="matchtop">
-            <div className="facewrap"><img src="/character.jpg" alt="" /></div>
-            <div className="say">
-              {revIdx === turningPoint && turningPoint
-                ? 'ここが分かれ目だったよ'
-                : '振り返ろう。分かれ目は赤い点だよ'}
-            </div>
-          </div>
-          <div className="boardwrap">
-            <Board board={reviewBoard} lastMove={reviewLast} ownership={reviewOwnership} />
-          </div>
-          <svg className="graph" viewBox="0 0 398 90" preserveAspectRatio="none">
-            <line x1="0" y1="45" x2="398" y2="45" stroke="rgba(255,255,255,.35)" />
-            <polyline points={graphPoints} fill="none" stroke="#c9a45c" strokeWidth="2.5" />
-            {turningPoint > 0 && (
-              <circle
-                cx={(turningPoint / Math.max(1, displayHist.length - 1)) * 390 + 4}
-                cy={45 - (displayHist[turningPoint] /
-                  Math.max(10, ...displayHist.map(Math.abs))) * 38}
-                r="5" fill="#e5484d"
-              />
-            )}
-          </svg>
-          <div className="score">
-            {revIdx}手目 / 全{game.history.length}手　目数差{' '}
-            {(displayHist[revIdx] ?? 0) >= 0 ? '黒+' : '白+'}
-            {Math.abs(displayHist[revIdx] ?? 0).toFixed(1)}
-            {kataScoreHist ? '（KataGo）' : ''}
-          </div>
-          <div className="matchbtns">
-            <button onClick={() => setRevIdx(Math.max(0, revIdx - 1))}>◀ 戻る</button>
-            <button onClick={() => setRevIdx(Math.min(game.history.length, revIdx + 1))}>進む ▶</button>
-            <button onClick={() => setScreen('home')}>ホームへ</button>
-          </div>
-          <input
-            type="range" className="rev-slider" min={0} max={game.history.length} value={revIdx}
-            onChange={(e) => setRevIdx(Number(e.target.value))}
-          />
-        </div>
+        <ReviewScreen
+          history={game.history}
+          scoreHist={game.scoreHist}
+          kataStatus={kataStatus}
+          onHome={() => setScreen('home')}
+          onRematch={startMatch}
+        />
       )}
 
       {toast && <div className="toast show">{toast}</div>}
