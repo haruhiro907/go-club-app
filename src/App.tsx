@@ -33,11 +33,99 @@ import {
 type Screen = 'home' | 'mode' | 'match' | 'end' | 'review'
 
 const LINES = [
-  '部室へようこそ！一局どう？',
-  '今日の詰碁、もう解いた？',
-  '11路盤は卒業先だよ',
-  '負けても大丈夫、振り返ろう',
+  'おかえり！プリン食べたら、一局どう？',
+  'どこに打つか迷ったら、私がヒントを出すよ。',
+  '今日は小さい盤で打とう。私もそばで見てるね。',
+  '負けても大丈夫。あとで一緒に振り返ろう！',
 ]
+
+function ClubMark({ board = false }: { board?: boolean }) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      {board ? (
+        <>
+          <rect x="4" y="4" width="40" height="40" rx="4" fill="#e9bf76" stroke="#39291c" strokeWidth="2" />
+          <path d="M14 9v30m10-30v30M34 9v30M9 14h30M9 24h30M9 34h30" stroke="#835528" />
+          <circle cx="14" cy="14" r="4.5" fill="#22293b" />
+          <circle cx="24" cy="24" r="4.5" fill="#fff5df" stroke="#956b3f" strokeWidth=".7" />
+          <circle cx="34" cy="34" r="4.5" fill="#22293b" />
+        </>
+      ) : (
+        <>
+          <path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" strokeWidth="1.3" />
+          <path d="M24 9v30M9 24h30" stroke="currentColor" strokeOpacity=".5" />
+          <circle cx="19" cy="20" r="7" fill="currentColor" />
+          <circle cx="29" cy="28" r="7" fill="#141c30" stroke="currentColor" strokeWidth="1.4" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function ClubHome({ line, onTalk, onPlay, onFeedback, finished }: {
+  line: number
+  onTalk: () => void
+  onPlay: () => void
+  onFeedback: () => void
+  finished: boolean
+}) {
+  const [portraitMissing, setPortraitMissing] = useState(false)
+
+  return (
+    <main className="club-home" aria-labelledby="club-heading">
+      <header className="club-header">
+        <div className="club-brand">
+          <ClubMark />
+          <div><b>囲碁部</b><span>GO CLUB</span></div>
+        </div>
+        <button className="club-feedback" onClick={onFeedback}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" strokeLinejoin="round" /><path d="M8 9h8m-8 3h5" /></svg>
+          改善ボックス
+        </button>
+      </header>
+
+      <section className="club-scene" aria-labelledby="club-heading">
+        <div className="club-room-tag"><span />放課後の部室</div>
+        <div className="club-portrait">
+          {portraitMissing ? (
+            <p className="club-portrait-fallback">立ち絵を表示できませんでした</p>
+          ) : (
+            <img src="/character.png" alt="プリンを手にしたミント色の髪の部員" onError={() => setPortraitMissing(true)} />
+          )}
+        </div>
+        <div className="club-intro">
+          <h1 id="club-heading">放課後、<br />一局どう？</h1>
+          <p>はじめての囲碁も、ひとりじゃない。</p>
+        </div>
+        <div className="club-dialogue">
+          <p className="club-speaker">囲碁部の仲間</p>
+          <p className="club-line" aria-live="polite">{LINES[line]}</p>
+          <button className="club-talk" onClick={onTalk}>
+            話す <span aria-hidden="true">▸</span>
+          </button>
+        </div>
+        <div className="club-scene-index" aria-hidden="true">01 <span /> CLUBROOM</div>
+      </section>
+
+      <div className="club-actions">
+        <button className="club-play" onClick={onPlay}>
+          <span className="club-play-icon"><ClubMark board /></span>
+          <span className="club-play-copy"><strong>対局する</strong><span>CPU戦・9路盤・約5分</span></span>
+          <span className="club-play-arrow" aria-hidden="true">→</span>
+        </button>
+        <section className="club-quest" aria-label="部活ミッション">
+          <div className="club-quest-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+              {finished ? <path d="m8 16 5 5L24 10" strokeWidth="2" /> : <><path d="m16 5 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L16 5Z" strokeLinejoin="round" /><path d="M16 2v1m0 24v3" /></>}
+            </svg>
+          </div>
+          <div><p className="club-quest-label">部活ミッション</p><p className="club-quest-name">一局打つ</p><p className="club-quest-reward">報酬：新しい表情</p></div>
+          <span className="club-quest-count" aria-label={finished ? '1局達成' : '0局、目標1局'}>{finished ? '1 / 1' : '0 / 1'}</span>
+        </section>
+      </div>
+    </main>
+  )
+}
 
 const LEVELS = ['入門', '初級', '中級', '上級']
 
@@ -64,7 +152,6 @@ const newGame = (): Game => ({
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [line, setLine] = useState(0)
-  const [toast, setToast] = useState('')
   const [level, setLevel] = useState(1)
   const [game, setGame] = useState<Game>(newGame)
   const [say, setSay] = useState('よろしくね！黒番からどうぞ')
@@ -98,11 +185,6 @@ export default function App() {
       if (evalCache.current?.histLen === histLen) evalCache.current = null
     })
     return promise
-  }
-
-  const show = (msg: string) => {
-    setToast(msg)
-    window.setTimeout(() => setToast(''), 1600)
   }
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -418,61 +500,15 @@ export default function App() {
   }
 
   return (
-    <div className="phone">
+    <div className={screen === 'home' ? 'phone phone--club' : 'phone'}>
       {screen === 'home' && (
-        <>
-          <div className="bg" />
-          <div className="shade" />
-          <header className="topbar">
-            <div className="rankbadge">
-              <span className="rankboard"><i /></span>
-              <span className="ranktext"><b>5級</b><small>段級</small></span>
-            </div>
-            <div className="coinbar"><span className="coin">●</span>1,250<span className="coinplus">＋</span></div>
-            <button className="topimg" onClick={() => show('プレゼントはないよ')}><img src="/icons/gift.png" alt="ギフト" /><i className="dot" /></button>
-            <button className="topimg" onClick={() => show('メニュー')}><img src="/icons/menu.png" alt="メニュー" /></button>
-            <div className="clubname">囲碁部<small>― GO CLUB ―</small></div>
-          </header>
-
-          <button className="feedback-entry" onClick={() => setFeedbackOpen(true)}>
-            ✎ 改善ボックス
-          </button>
-          <div className="bubble">{LINES[line]}</div>
-          {/* 立ち絵レイヤー（将来GIF/動的化はこのimg差し替えで対応） */}
-          <div className="charwrap" onClick={() => setLine((line + 1) % LINES.length)}>
-            <img className="char" src="/character.png" alt="キャラクター" />
-            <span className="spark s1">✦</span><span className="spark s2">✦</span><span className="spark s3">✦</span>
-          </div>
-
-          <div className="side left">
-            <button className="tagicon" onClick={() => show('本日の詰碁：1問解けるよ')}><img src="/icons/tsumego.png" alt="" /><span>詰碁</span></button>
-            <button className="tagicon" onClick={() => show('記録：対局履歴')}><img src="/icons/record.png" alt="" /><span>記録</span></button>
-          </div>
-          <div className="side right">
-            <button className="tagicon" onClick={() => show('衣装：あと1局で解放')}><img src="/icons/costume.png" alt="" /><span>衣装</span></button>
-            <button className="tagicon" onClick={() => show('設定')}><img src="/icons/settings.png" alt="" /><span>設定</span></button>
-          </div>
-
-          <div className="unlock">
-            <span className="unlockface"><img src="/character.png" alt="" /><i>🔒</i></span>
-            <span className="unlockbody">
-              <span className="unlocktext"><b>あと1局</b>で新しい表情が解放</span>
-              <span className="bar"><i /></span>
-            </span>
-            <span className="unlockgift"><img src="/icons/gift.png" alt="" /></span>
-          </div>
-
-          <button className="playimg" onClick={() => setScreen('mode')} aria-label="対局する">
-            <img src="/icons/play.png" alt="対局する" />
-            <span className="playcaption">9路盤・約5分</span>
-          </button>
-          <nav className="tabs">
-            <button className="tab on"><img className="taboval" src="/icons/home-oval.png" alt="" /><span>ホーム</span></button>
-            <button className="tab" onClick={() => show('キャラ一覧へ')}><img className="taboval" src="/icons/costume-oval.png" alt="" /><span>キャラ</span></button>
-            <button className="tab" onClick={() => show('記録へ')}><img className="tabtag" src="/icons/record.png" alt="" /><span>記録</span></button>
-            <button className="tab" onClick={() => show('設定へ')}><img className="tabround" src="/icons/gear.png" alt="" /><span>設定</span></button>
-          </nav>
-        </>
+        <ClubHome
+          line={line}
+          onTalk={() => setLine((current) => (current + 1) % LINES.length)}
+          onPlay={() => setScreen('mode')}
+          onFeedback={() => setFeedbackOpen(true)}
+          finished={result.text !== ''}
+        />
       )}
 
       {screen === 'mode' && (
@@ -585,7 +621,6 @@ export default function App() {
       {feedbackOpen && (
         <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
       )}
-      {toast && <div className="toast show">{toast}</div>}
     </div>
   )
 }
