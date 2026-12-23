@@ -86,3 +86,5 @@ body{background:var(--navy-900);display:flex;justify-content:center}
 .bigbtn{display:block;width:78%;margin:12px auto;padding:16px;border:2px solid var(--gold-300);border-radius:999px;background:linear-gradient(180deg,var(--gold-400),var(--gold-500) 55%,var(--gold-600));color:var(--navy-700);font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 0 28px rgba(227,185,84,.55),0 12px 30px rgba(0,0,0,.45);font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
 .subbtn{display:block;width:78%;margin:8px auto;padding:12px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:none;color:#fff;font-weight:700;cursor:pointer}
 .bigbtn:active,.subbtn:active{transform:scale(.97)}
+.kata-status{text-align:center;color:var(--text-sub);font-size:11px;padding:2px 0 0;opacity:.85}
+.assistbtns button:disabled{opacity:.55}

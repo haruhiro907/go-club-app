@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { N, atariPoints, type BoardState, type Point } from '../game/go'
 
+export interface CandidateMark extends Point {
+  prob?: number // 候補確率 0..1（KataGo policy）。あれば%表示
+}
+
 interface Props {
   board: BoardState
   lastMove?: Point | null
-  candidate?: Point | null
+  candidates?: CandidateMark[]
+  ownership?: Float32Array | null // 黒視点 +1(黒地)..-1(白地)。陣地ティント表示
   showAtari?: boolean
   onTap?: (x: number, y: number) => void
 }
@@ -13,7 +18,7 @@ const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidate, showAtari, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, showAtari, onTap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -42,6 +47,22 @@ export default function Board({ board, lastMove, candidate, showAtari, onTap }: 
       ctx.beginPath()
       ctx.arc(PAD + x * STEP, PAD + y * STEP, 4, 0, 7)
       ctx.fill()
+    }
+    if (ownership) {
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          const v = ownership[y * N + x]
+          // 確度グラデーション: 確定地に近いほど濃く、あいまいな場所は薄く
+          const conf = Math.abs(v)
+          if (conf < 0.05) continue
+          const alpha = Math.pow(conf, 1.4) // 非線形で中間の薄さを強調
+          ctx.fillStyle =
+            v > 0
+              ? `rgba(15,15,28,${(alpha * 0.52).toFixed(3)})`
+              : `rgba(255,255,255,${(alpha * 0.62).toFixed(3)})`
+          ctx.fillRect(PAD + x * STEP - STEP / 2, PAD + y * STEP - STEP / 2, STEP, STEP)
+        }
+      }
     }
     if (showAtari) {
       ctx.strokeStyle = '#e5484d'
@@ -80,17 +101,27 @@ export default function Board({ board, lastMove, candidate, showAtari, onTap }: 
       ctx.arc(PAD + lastMove.x * STEP, PAD + lastMove.y * STEP, STEP * 0.3, 0, 7)
       ctx.stroke()
     }
-    if (candidate) {
-      ctx.strokeStyle = '#ffd94d'
-      ctx.lineWidth = 4
-      ctx.shadowColor = '#ffd94d'
-      ctx.shadowBlur = 14
-      ctx.beginPath()
-      ctx.arc(PAD + candidate.x * STEP, PAD + candidate.y * STEP, STEP * 0.42, 0, 7)
-      ctx.stroke()
-      ctx.shadowBlur = 0
+    if (candidates?.length) {
+      candidates.forEach((c, i) => {
+        const top = i === 0
+        ctx.strokeStyle = top ? '#ffd94d' : 'rgba(255,217,77,.75)'
+        ctx.lineWidth = top ? 4 : 3
+        ctx.shadowColor = '#ffd94d'
+        ctx.shadowBlur = top ? 14 : 6
+        ctx.beginPath()
+        ctx.arc(PAD + c.x * STEP, PAD + c.y * STEP, STEP * (top ? 0.42 : 0.36), 0, 7)
+        ctx.stroke()
+        ctx.shadowBlur = 0
+        if (c.prob !== undefined) {
+          ctx.fillStyle = '#3a2a08'
+          ctx.font = `bold ${top ? 15 : 12}px sans-serif`
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(`${Math.round(c.prob * 100)}%`, PAD + c.x * STEP, PAD + c.y * STEP)
+        }
+      })
     }
-  }, [board, lastMove, candidate, showAtari])
+  }, [board, lastMove, candidates, ownership, showAtari])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return

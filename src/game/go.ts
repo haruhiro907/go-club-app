@@ -178,8 +178,8 @@ export function candidateChoose(board: BoardState, ko: Point | null): Point | nu
   return best
 }
 
-/** 棋譜の idx 手目までの盤面を再現する（振り返り用） */
-export function boardAt(history: Move[], idx: number): BoardState {
+/** 棋譜の idx 手目までの盤面とコウを再現する（振り返り・KataGo評価用） */
+export function stateAt(history: Move[], idx: number): { board: BoardState; ko: Point | null } {
   let board = emptyBoard()
   let ko: Point | null = null
   for (let i = 0; i < idx; i++) {
@@ -194,5 +194,10 @@ export function boardAt(history: Move[], idx: number): BoardState {
       ko = r.ko
     }
   }
-  return board
+  return { board, ko }
+}
+
+/** 棋譜の idx 手目までの盤面を再現する（振り返り用） */
+export function boardAt(history: Move[], idx: number): BoardState {
+  return stateAt(history, idx).board
 }
