@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Board, { type CandidateMark } from './components/Board'
+import FeedbackBox from './components/FeedbackBox'
 import ReviewScreen from './screens/ReviewScreen'
 import {
   candidateChoose,
@@ -77,6 +78,7 @@ export default function App() {
   const [evaluating, setEvaluating] = useState(false)
   const [thinking, setThinking] = useState(false)
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const gameRef = useRef(game)
   gameRef.current = game
@@ -432,6 +434,9 @@ export default function App() {
             <div className="clubname">囲碁部<small>― GO CLUB ―</small></div>
           </header>
 
+          <button className="feedback-entry" onClick={() => setFeedbackOpen(true)}>
+            ✎ 改善ボックス
+          </button>
           <div className="bubble">{LINES[line]}</div>
           {/* 立ち絵レイヤー（将来GIF/動的化はこのimg差し替えで対応） */}
           <div className="charwrap" onClick={() => setLine((line + 1) % LINES.length)}>
@@ -562,6 +567,7 @@ export default function App() {
           </div>
           <button className="bigbtn" onClick={() => setScreen('review')}>振り返る</button>
           <button className="subbtn" onClick={startMatch}>もう一局</button>
+          <button className="subbtn" onClick={() => setFeedbackOpen(true)}>✎ 改善ボックスに意見を送る</button>
           <button className="subbtn" onClick={() => setScreen('home')}>ホームへ</button>
         </div>
       )}
@@ -576,6 +582,9 @@ export default function App() {
         />
       )}
 
+      {feedbackOpen && (
+        <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
+      )}
       {toast && <div className="toast show">{toast}</div>}
     </div>
   )
