@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import Board, { type CandidateMark } from './components/Board'
 import {
-  atariPoints,
   boardAt,
   candidateChoose,
   cpuChoose,
@@ -23,6 +22,12 @@ import {
   subscribeKataGoStatus,
   type KataGoStatus,
 } from './game/katago'
+import {
+  makeCommentary,
+  placeName,
+  type HighlightTone,
+  type Phase,
+} from './game/commentary'
 
 type Screen = 'home' | 'mode' | 'match' | 'end' | 'review'
 
@@ -61,6 +66,8 @@ export default function App() {
   const [level, setLevel] = useState(1)
   const [game, setGame] = useState<Game>(newGame)
   const [say, setSay] = useState('よろしくね！黒番からどうぞ')
+  const [highlight, setHighlight] = useState<{ points: Point[]; tone: HighlightTone } | null>(null)
+  const lastPhase = useRef<Phase | null>(null)
   const [candidates, setCandidates] = useState<CandidateMark[]>([])
   const [ownership, setOwnership] = useState<Float32Array | null>(null)
   const [kataStatus, setKataStatus] = useState<KataGoStatus>(getKataGoStatus)
@@ -71,6 +78,10 @@ export default function App() {
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [revIdx, setRevIdx] = useState(0)
+  const gameRef = useRef(game)
+  gameRef.current = game
+  const sayRef = useRef(say)
+  sayRef.current = say
   const timer = useRef<number | undefined>(undefined)
   const cpuSeq = useRef(0) // 投了・再開で古いCPU思考を無効化する
 
@@ -92,6 +103,47 @@ export default function App() {
     setOwnership(null)
   }
 
+  // キャラの実況を更新する（着手ごと・状況変化時のみ）。
+  // まず簡易評価で即出し、KataGoが使えれば形勢ベースの助言に差し替える。
+  const updateCommentary = (g: Game) => {
+    const c = makeCommentary(g.board, g.history.length, undefined, lastPhase.current)
+    lastPhase.current = c.phase
+    setSay(c.text)
+    setHighlight(c.highlight.length ? { points: c.highlight, tone: c.tone } : null)
+    if (getKataGoStatus() !== 'ready' || g.passes >= 2) return
+    const histLen = g.history.length
+    const shownText = c.text
+    void (async () => {
+      try {
+        const r = await evaluate(g.board, 1, g.history, g.ko)
+        // 局面が進んだ・候補手/形勢ボタンで吹き出しが変わったら上書きしない
+        if (histLen !== gameRef.current.history.length) return
+        if (sayRef.current !== shownText) return
+        const top = r.candidates[0]
+        const refined = makeCommentary(
+          g.board,
+          g.history.length,
+          {
+            scoreLead: r.scoreLead,
+            winrate: r.winrate,
+            topProb: top?.prob,
+            topMove: top ? { x: top.x, y: top.y } : null,
+          },
+          lastPhase.current,
+        )
+        // 危ない石の警告は簡易判定のまま（上書きで消えないように同じ優先順位で再生成）
+        setSay(refined.text)
+        setHighlight(
+          refined.highlight.length
+            ? { points: refined.highlight, tone: refined.tone }
+            : null,
+        )
+      } catch {
+        // 簡易評価の実況のまま
+      }
+    })()
+  }
+
   const startMatch = () => {
     window.clearTimeout(timer.current)
     cpuSeq.current++
@@ -100,7 +152,9 @@ export default function App() {
     setKataScoreHist(null)
     setReviewOwnership(null)
     setThinking(false)
-    setSay('よろしくね！黒番からどうぞ')
+    setHighlight(null)
+    lastPhase.current = 'opening'
+    setSay('よろしくね！序盤は隅や辺を広く打っていこう')
     setScreen('match')
   }
 
@@ -164,7 +218,7 @@ export default function App() {
           history: [...g.history, { pass: true, color: 2 }],
           scoreHist: [...g.scoreHist, estimate(g.board)],
         }
-        setSay('白はパスしたよ')
+        // 実況は下の updateCommentary で出す
       } else {
         const r = tryMove(g.board, pick.x, pick.y, 2, g.ko)!
         next = {
@@ -177,11 +231,16 @@ export default function App() {
           history: [...g.history, { x: pick.x, y: pick.y, color: 2 }],
           scoreHist: [...g.scoreHist, estimate(r.board)],
         }
-        setSay(atariPoints(r.board, 1).length ? 'ここ、切られそうだよ' : 'あなたの番だよ')
+        // 実況は下の updateCommentary で出す
       }
       setGame(next)
       setThinking(false)
-      if (next.passes >= 2) void finish(next)
+      if (next.passes >= 2) {
+        setHighlight(null)
+        void finish(next)
+      } else {
+        updateCommentary(next)
+      }
     })()
   }
 
@@ -204,7 +263,12 @@ export default function App() {
     }
     setGame(next)
     clearAssist()
-    setSay(atariPoints(r.board, 1).length ? 'ここ、切られそうだよ' : 'いい手だね。次は白の番')
+    setHighlight(null)
+    setSay(
+      r.captured.length
+        ? `やった、白石${r.captured.length}個取れたね！`
+        : 'いい手だね。次は白の番',
+    )
     cpuTurn(next)
   }
 
@@ -219,6 +283,7 @@ export default function App() {
     }
     setGame(next)
     clearAssist()
+    setHighlight(null)
     setSay('パスしたね')
     if (next.passes >= 2) void finish(next)
     else cpuTurn(next)
@@ -239,9 +304,10 @@ export default function App() {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
       setCandidates(c ? [c] : [])
+      if (c) setHighlight({ points: [c], tone: 'focus' })
       setSay(
         c
-          ? 'おすすめは光ってるところだよ（簡易評価）'
+          ? `おすすめは${placeName([c])}の光ってるところだよ（簡易評価）`
           : '打てるところがないみたい',
       )
       return
@@ -255,9 +321,10 @@ export default function App() {
       setCandidates(top)
       setSay(
         top.length
-          ? '金色の1位がおすすめだよ'
+          ? `金色の1位、${placeName([top[0]])}がおすすめだよ`
           : '打てるところがないみたい',
       )
+      if (top.length) setHighlight({ points: [top[0]], tone: 'focus' })
     } catch {
       const c = candidateChoose(game.board, game.ko)
       setCandidates(c ? [c] : [])
@@ -469,7 +536,7 @@ export default function App() {
           </div>
           <div className="boardwrap">
             <Board board={game.board} lastMove={game.lastMove} candidates={candidates}
-              ownership={ownership} showAtari onTap={tapBoard} />
+              ownership={ownership} showAtari highlight={highlight} onTap={tapBoard} />
           </div>
           <div className="score">
             ● 黒の取石 {game.captures[1]}　・　○ 白の取石 {game.captures[2]}
