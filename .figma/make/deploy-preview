@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+# Vite ignores dist in dev; the runner avoids writing a bundled config cache.
+npm run build -- --configLoader runner
+test -f dist/index.html
+exec figma make deploy-preview --build-dir dist
