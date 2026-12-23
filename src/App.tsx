@@ -38,25 +38,6 @@ const LINES = [
   '負けても大丈夫、振り返ろう',
 ]
 
-/* ホーム用アイコン（理想画像の円形アイコン再現） */
-const Ico = ({ d, extra }: { d: string; extra?: React.ReactNode }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />{extra}
-  </svg>
-)
-const ICONS = {
-  tsumego: <Ico d="M4 4h16v16H4z M4 9.3h16 M4 14.6h16 M9.3 4v16 M14.6 4v16" extra={<circle cx="14.6" cy="9.3" r="2.1" fill="currentColor" stroke="none" />} />,
-  record: <Ico d="M12 6c-1.5-1.3-3.6-2-8-2v14c4.4 0 6.5.7 8 2 1.5-1.3 3.6-2 8-2V4c-4.4 0-6.5.7-8 2z M12 6v14" />,
-  costume: <Ico d="M9 4a3 3 0 0 0 6 0l5 3-2 4-2-1v10H8V10L6 11 4 7z" />,
-  gear: <Ico d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" />,
-  mail: <Ico d="M3 6h18v12H3z M3 7l9 6 9-6" />,
-  bell: <Ico d="M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6z M10 20a2.2 2.2 0 0 0 4 0" />,
-  gift: <Ico d="M4 11h16v9H4z M3 7h18v4H3z M12 7v13 M12 7a3 3 0 1 1 3-3c0 2-3 3-3 3z M12 7a3 3 0 1 0-3-3c0 2 3 3 3 3z" />,
-  home: <Ico d="M4 11l8-7 8 7 M6 9.5V20h12V9.5 M10 20v-5h4v5" />,
-  chara: <Ico d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 21c.8-3.5 3.6-5 7-5s6.2 1.5 7 5" />,
-  list: <Ico d="M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01" />,
-}
-
 const LEVELS = ['入門', '初級', '中級', '上級']
 
 interface Game {
@@ -446,8 +427,8 @@ export default function App() {
               <span className="ranktext"><b>5級</b><small>段級</small></span>
             </div>
             <div className="coinbar"><span className="coin">●</span>1,250<span className="coinplus">＋</span></div>
-            <button className="topicon" onClick={() => show('お知らせはないよ')}>{ICONS.mail}<i className="dot" /></button>
-            <button className="topicon" onClick={() => show('通知はないよ')}>{ICONS.bell}<i className="dot" /></button>
+            <button className="topimg" onClick={() => show('プレゼントはないよ')}><img src="/icons/gift.png" alt="ギフト" /><i className="dot" /></button>
+            <button className="topimg" onClick={() => show('メニュー')}><img src="/icons/menu.png" alt="メニュー" /></button>
             <div className="clubname">囲碁部<small>― GO CLUB ―</small></div>
           </header>
 
@@ -459,12 +440,12 @@ export default function App() {
           </div>
 
           <div className="side left">
-            <button className="icon" onClick={() => show('本日の詰碁：1問解けるよ')}>{ICONS.tsumego}<span>詰碁</span></button>
-            <button className="icon" onClick={() => show('記録：対局履歴')}>{ICONS.record}<span>記録</span></button>
+            <button className="tagicon" onClick={() => show('本日の詰碁：1問解けるよ')}><img src="/icons/tsumego.png" alt="" /><span>詰碁</span></button>
+            <button className="tagicon" onClick={() => show('記録：対局履歴')}><img src="/icons/record.png" alt="" /><span>記録</span></button>
           </div>
           <div className="side right">
-            <button className="icon" onClick={() => show('衣装：あと1局で解放')}>{ICONS.costume}<span>衣装</span></button>
-            <button className="icon" onClick={() => show('設定')}>{ICONS.gear}<span>設定</span></button>
+            <button className="tagicon" onClick={() => show('衣装：あと1局で解放')}><img src="/icons/costume.png" alt="" /><span>衣装</span></button>
+            <button className="tagicon" onClick={() => show('設定')}><img src="/icons/settings.png" alt="" /><span>設定</span></button>
           </div>
 
           <div className="unlock">
@@ -473,19 +454,18 @@ export default function App() {
               <span className="unlocktext"><b>あと1局</b>で新しい表情が解放</span>
               <span className="bar"><i /></span>
             </span>
-            <span className="unlockgift">{ICONS.gift}</span>
+            <span className="unlockgift"><img src="/icons/gift.png" alt="" /></span>
           </div>
 
-          <button className="play" onClick={() => setScreen('mode')}>
-            <span className="playstone" />
-            <span className="playlabel">対局する<small>9路盤・約5分</small></span>
-            <span className="playarrow">›</span>
+          <button className="playimg" onClick={() => setScreen('mode')} aria-label="対局する">
+            <img src="/icons/play.png" alt="対局する" />
+            <span className="playcaption">9路盤・約5分</span>
           </button>
           <nav className="tabs">
-            <button className="tab on">{ICONS.home}<span>ホーム</span></button>
-            <button className="tab" onClick={() => show('キャラ一覧へ')}>{ICONS.chara}<span>キャラ</span></button>
-            <button className="tab" onClick={() => show('記録へ')}>{ICONS.list}<span>記録</span></button>
-            <button className="tab" onClick={() => show('設定へ')}>{ICONS.gear}<span>設定</span></button>
+            <button className="tab on"><img className="taboval" src="/icons/home-oval.png" alt="" /><span>ホーム</span></button>
+            <button className="tab" onClick={() => show('キャラ一覧へ')}><img className="taboval" src="/icons/costume-oval.png" alt="" /><span>キャラ</span></button>
+            <button className="tab" onClick={() => show('記録へ')}><img className="tabtag" src="/icons/record.png" alt="" /><span>記録</span></button>
+            <button className="tab" onClick={() => show('設定へ')}><img className="tabround" src="/icons/gear.png" alt="" /><span>設定</span></button>
           </nav>
         </>
       )}
