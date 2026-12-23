@@ -231,7 +231,7 @@ export default function App() {
     setScreen('end')
   }
 
-  // 「考える」: KataGo候補手（上位3手）。未読み込み・失敗時は簡易評価にフォールバック
+  // 「候補手」: KataGo候補手（上位3手）。未読み込み・失敗時は簡易評価にフォールバック
   const think = async () => {
     if (thinking || evaluating) return
     if (kataStatus !== 'ready') {
@@ -254,19 +254,19 @@ export default function App() {
       setCandidates(top)
       setSay(
         top.length
-          ? `KataGoのおすすめは光ってるところだよ（候補確率${Math.round(top[0].prob * 100)}%）`
+          ? `おすすめは光ってるところだよ（候補確率${Math.round(top[0].prob * 100)}%）`
           : '打てるところがないみたい',
       )
     } catch {
       const c = candidateChoose(game.board, game.ko)
       setCandidates(c ? [c] : [])
-      setSay('KataGo評価に失敗したので簡易評価だよ。おすすめは光ってるところ')
+      setSay('おすすめは光ってるところだよ（簡易評価）')
     } finally {
       setEvaluating(false)
     }
   }
 
-  // 「盤面を見る」: KataGoの勝率・目数差＋ownershipで陣地を色付け。フォールバックあり
+  // 「形勢」: KataGoの勝率・目数差＋ownershipで陣地を色付け。フォールバックあり
   const look = async () => {
     if (thinking || evaluating) return
     if (kataStatus !== 'ready') {
@@ -290,7 +290,7 @@ export default function App() {
         r.scoreLead >= 0
           ? `黒が${r.scoreLead.toFixed(1)}目リード`
           : `白が${Math.abs(r.scoreLead).toFixed(1)}目リード`
-      setSay(`KataGo評価：黒の勝率${Math.round(r.winrate * 100)}%・${lead}だよ`)
+      setSay(`黒の勝率${Math.round(r.winrate * 100)}%・${lead}だよ`)
     } catch {
       const e = estimate(game.board)
       setSay(
@@ -467,31 +467,20 @@ export default function App() {
               ownership={ownership} showAtari onTap={tapBoard} />
           </div>
           <div className="score">
-            黒 アゲハマ {game.captures[1]} ・ 白 アゲハマ {game.captures[2]}
+            ● 黒の取石 {game.captures[1]}　・　○ 白の取石 {game.captures[2]}
           </div>
-          <div className="kata-status">
-            {evaluating
-              ? 'KataGo評価中…'
-              : kataStatus === 'ready'
-                ? 'KataGo準備OK（CPU着手・候補手・形勢・陣地表示）'
-                : kataStatus === 'loading'
-                  ? 'KataGo読み込み中…（その間は簡易CPU・簡易評価）'
-                  : kataStatus === 'error'
-                    ? 'KataGo読み込み失敗（簡易CPU・簡易評価で対局中）'
-                    : 'KataGo待機中'}
-          </div>
-          <div className="legend">
-            <div>✦ 候補手<br /><span>おすすめの手</span></div>
-            <div className="legend-danger">◎ 切られそう<br /><span>取られる危険</span></div>
-            <div>▦ 陣地<br /><span>形勢の目安</span></div>
-          </div>
+          {(evaluating || kataStatus === 'loading' || kataStatus === 'error') && (
+            <div className="kata-status">
+              {evaluating ? '評価中…' : kataStatus === 'loading' ? '読み込み中…' : '簡易評価で対局中'}
+            </div>
+          )}
           <div className="assistbtns">
-            <button className="think" onClick={think} disabled={evaluating}>💡 考える</button>
-            <button className="look" onClick={look} disabled={evaluating}>盤面を見る</button>
+            <button className="think" onClick={think} disabled={evaluating}>✦ 候補手</button>
+            <button className="look" onClick={look} disabled={evaluating}>▦ 形勢</button>
           </div>
-          <div className="matchbtns">
-            <button onClick={pass}>パス</button>
-            <button onClick={resign}>投了</button>
+          <div className="smallbtns">
+            <button onClick={pass} aria-label="パス" title="パス"><span>⤼</span>パス</button>
+            <button onClick={resign} aria-label="投了" title="投了"><span>⚑</span>投了</button>
           </div>
         </div>
       )}

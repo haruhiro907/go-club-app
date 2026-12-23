@@ -30,7 +30,39 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
     wg.addColorStop(1, '#cfa44e')
     ctx.fillStyle = wg
     ctx.fillRect(0, 0, SIZE, SIZE)
-    ctx.strokeStyle = '#5b4322'
+    if (ownership) {
+      // 陣地はマスごとの色付けではなく、交点の値を補間した
+      // 連続グラデーションで描く（9x9の小さい画像を滑らかに拡大）。
+      // 確定地に近いほど濃く。黒地は青系、白地は金色系（決定写真の雰囲気）。
+      const small = document.createElement('canvas')
+      small.width = N
+      small.height = N
+      const sctx = small.getContext('2d')
+      if (sctx) {
+        const img = sctx.createImageData(N, N)
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            const v = ownership[y * N + x]
+            const conf = Math.max(0, (Math.abs(v) - 0.03) / 0.97)
+            const i = (y * N + x) * 4
+            if (v > 0) {
+              img.data[i] = 35; img.data[i + 1] = 85; img.data[i + 2] = 215
+              img.data[i + 3] = Math.round(Math.pow(conf, 1.1) * 0.62 * 255)
+            } else {
+              img.data[i] = 255; img.data[i + 1] = 176; img.data[i + 2] = 0
+              img.data[i + 3] = Math.round(Math.pow(conf, 0.9) * 0.78 * 255)
+            }
+          }
+        }
+        sctx.putImageData(img, 0, 0)
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        // 小画像の各ピクセル中心が交点に重なる位置・大きさで拡大する
+        ctx.drawImage(small, PAD - STEP / 2, PAD - STEP / 2, STEP * N, STEP * N)
+      }
+    }
+    // 線と星は陣地の上に描き直して、濃い場所でも見えるようにする
+    ctx.strokeStyle = 'rgba(91,67,34,.78)'
     ctx.lineWidth = 1.4
     for (let i = 0; i < N; i++) {
       ctx.beginPath()
@@ -42,27 +74,11 @@ export default function Board({ board, lastMove, candidates, ownership, showAtar
       ctx.lineTo(SIZE - PAD, PAD + i * STEP)
       ctx.stroke()
     }
-    ctx.fillStyle = '#5b4322'
+    ctx.fillStyle = 'rgba(91,67,34,.85)'
     for (const [x, y] of [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]]) {
       ctx.beginPath()
       ctx.arc(PAD + x * STEP, PAD + y * STEP, 4, 0, 7)
       ctx.fill()
-    }
-    if (ownership) {
-      for (let y = 0; y < N; y++) {
-        for (let x = 0; x < N; x++) {
-          const v = ownership[y * N + x]
-          // 確度グラデーション: 確定地に近いほど濃く、あいまいな場所は薄く
-          const conf = Math.abs(v)
-          if (conf < 0.05) continue
-          const alpha = Math.pow(conf, 1.4) // 非線形で中間の薄さを強調
-          ctx.fillStyle =
-            v > 0
-              ? `rgba(15,15,28,${(alpha * 0.52).toFixed(3)})`
-              : `rgba(255,255,255,${(alpha * 0.62).toFixed(3)})`
-          ctx.fillRect(PAD + x * STEP - STEP / 2, PAD + y * STEP - STEP / 2, STEP, STEP)
-        }
-      }
     }
     if (showAtari) {
       ctx.strokeStyle = '#e5484d'
