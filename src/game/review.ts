@@ -4,6 +4,7 @@
 import { placeName } from './commentary'
 import {
   N,
+  groupIsAlive,
   groupLooksDead,
   groupsOf,
   opponent,
@@ -114,7 +115,7 @@ export function reasonForMove(
   // 相手のアタリ石を取る手
   for (const g of groupsOf(board, opp)) {
     if (g.liberties.length !== 1) continue
-    if (groupLooksDead(board, g.stones, opp, ownershipBlack)) continue
+    if (groupLooksDead(board, g.stones, opp, ownershipBlack) || groupIsAlive(board, g.stones, opp)) continue
     const lib = g.liberties[0]
     if (lib.x === move.x && lib.y === move.y) {
       return g.stones.length >= 2
@@ -125,7 +126,7 @@ export function reasonForMove(
   // 自分のアタリ石を助ける手
   for (const g of groupsOf(board, color)) {
     if (g.liberties.length !== 1) continue
-    if (groupLooksDead(board, g.stones, color, ownershipBlack)) continue
+    if (groupLooksDead(board, g.stones, color, ownershipBlack) || groupIsAlive(board, g.stones, color)) continue
     const lib = g.liberties[0]
     if (lib.x === move.x && lib.y === move.y) {
       return g.stones.length >= 2
@@ -135,14 +136,14 @@ export function reasonForMove(
   }
   // 相手の弱い石（呼吸点2つ）を攻める手
   for (const g of groupsOf(board, opp)) {
-    if (g.liberties.length !== 2) continue
+    if (g.liberties.length !== 2 || groupIsAlive(board, g.stones, opp)) continue
     if (g.liberties.some((l) => l.x === move.x && l.y === move.y)) {
       return '相手の弱い石を攻める手'
     }
   }
   // 自分の弱い石を守る手
   for (const g of groupsOf(board, color)) {
-    if (g.liberties.length !== 2) continue
+    if (g.liberties.length !== 2 || groupIsAlive(board, g.stones, color)) continue
     if (g.liberties.some((l) => l.x === move.x && l.y === move.y)) {
       return '自分の石を守る手'
     }

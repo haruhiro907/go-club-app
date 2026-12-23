@@ -13,6 +13,7 @@ import {
 } from '../game/go'
 import {
   evaluate,
+  evaluateCandidates,
   preloadKataGo,
   type KataGoStatus,
 } from '../game/katago'
@@ -74,6 +75,8 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
   const [studyMoves, setStudyMoves] = useState<Move[] | null>(null) // null=本譜表示中
   const [studyEval, setStudyEval] = useState<EvalEntry | null>(null)
   const [studyMsg, setStudyMsg] = useState('')
+  // 候補手ボタン用: 1手先評価で並べ替えた候補（局面シグネチャ付き）
+  const [searched, setSearched] = useState<{ sig: string; list: CandidateMark[] } | null>(null)
 
   const displayHist = useMemo(
     () => fallbackHist.map((v, i) => kataEvals[i]?.scoreBlack ?? v),
@@ -244,8 +247,10 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
   }
 
   // ---- 候補手（もしここに打ったら） ----
+  const candidateSig = `${revIdx}|${studyMoves ? studyMoves.map((m) => ('pass' in m ? 'p' : `${m.x},${m.y}`)).join(';') : 'honpu'}`
   const candidateList: CandidateMark[] = useMemo(() => {
     if (!showCandidates) return []
+    if (searched && searched.sig === candidateSig && !previewBetter) return searched.list
     if (study) {
       if (studyEval) return studyEval.candidates
       const c = candidateChoose(study.board, study.ko, study.pla)
@@ -256,7 +261,42 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
     const { ko } = stateAt(history, revIdx)
     const c = candidateChoose(board, ko, sideToMove)
     return c ? [c] : []
-  }, [showCandidates, study, studyEval, previewBetter, explanation, curEval, history, revIdx, board, sideToMove])
+  }, [showCandidates, searched, candidateSig, study, studyEval, previewBetter, explanation, curEval, history, revIdx, board, sideToMove])
+
+  // 候補手表示中は、現在の局面（本譜/検討）で1手先評価の並べ替えを行う
+  useEffect(() => {
+    if (!showCandidates || previewBetter || kataStatus !== 'ready') return
+    if (searched?.sig === candidateSig) return
+    let cancelled = false
+    const target = study
+      ? {
+          board: study.board,
+          pla: study.pla,
+          hist: [...history.slice(0, revIdx), ...(studyMoves ?? [])],
+          ko: study.ko,
+        }
+      : {
+          board,
+          pla: sideToMove,
+          hist: history.slice(0, revIdx),
+          ko: stateAt(history, revIdx).ko,
+        }
+    ;(async () => {
+      try {
+        const { candidates } = await evaluateCandidates(
+          target.board,
+          target.pla,
+          target.hist,
+          target.ko,
+        )
+        if (!cancelled) setSearched({ sig: candidateSig, list: candidates })
+      } catch {
+        // 失敗したらpolicy候補のまま
+      }
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCandidates, previewBetter, kataStatus, candidateSig])
 
   // ---- 盤面表示の切り替え ----
   const inStudy = study !== null

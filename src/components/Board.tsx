@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
   N,
+  groupIsAlive,
   groupLooksDead,
   groupsOf,
   type BoardState,
@@ -19,6 +20,7 @@ function atariMarks(
     for (const g of groupsOf(board, color)) {
       if (g.liberties.length !== 1) continue
       if (groupLooksDead(board, g.stones, color, ownershipBlack)) continue
+      if (groupIsAlive(board, g.stones, color)) continue
       ;(color === 1 ? danger : chance).push(...g.stones)
     }
   }
