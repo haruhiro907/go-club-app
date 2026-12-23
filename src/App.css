@@ -205,3 +205,36 @@ body{background:var(--navy-900);display:flex;justify-content:center}
 .review-btn.on{outline:2px solid var(--gold-300);outline-offset:1px}
 .review-btn:disabled{opacity:.45}
 .review-btn:active{transform:scale(.97)}
+
+/* ---- ホーム画面の重なり修正（2026-12-23） ----
+   下部スタック（タブ→対局ボタン→解放バー）の高さを固定し、
+   キャラと札型ボタンはその上側の領域内に収める。
+   画面が短い場合は各要素を縮小して重なりを防ぐ。 */
+.clubname{white-space:nowrap;font-size:23px}
+.bubble{top:78px;right:14px;max-width:196px;padding:10px 14px;font-size:15.5px}
+.charwrap{top:150px;bottom:302px;height:auto}
+.side{top:calc(50% - 132px);gap:10px}
+.tagicon{width:64px}
+.tagicon span{margin-top:2px;padding:1px 12px;border-radius:999px;background:rgba(8,16,36,.78);font-size:13.5px}
+.unlock{bottom:228px;padding:7px 16px 7px 7px}
+.unlockface{width:48px;height:48px}
+.unlocktext{font-size:14.5px}
+.playimg{bottom:88px;width:min(76%,330px)}
+@media (max-width:390px){
+  .topbar{gap:5px;padding:8px 8px 14px}
+  .rankbadge{padding:4px 8px 4px 6px}
+  .ranktext b{font-size:18px}
+  .coinbar{font-size:13.5px;padding:5px 6px 5px 9px}
+  .topimg{width:34px;height:34px}
+  .clubname{font-size:19px}
+  .unlocktext{font-size:13px}
+}
+@media (max-height:780px){
+  .bubble{top:72px;font-size:14.5px;max-width:182px}
+  .charwrap{top:140px;bottom:268px}
+  .side{top:calc(50% - 118px);gap:8px}
+  .tagicon{width:56px}
+  .unlock{bottom:198px}
+  .unlockface{width:44px;height:44px}
+  .playimg{bottom:82px;width:min(66%,290px)}
+}
