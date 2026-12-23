@@ -96,10 +96,8 @@ function ClubHome({ line, onTalk, onPlay, onFeedback, finished }: {
         </div>
         <div className="club-intro">
           <h1 id="club-heading">放課後、<br />一局どう？</h1>
-          <p>はじめての囲碁も、ひとりじゃない。</p>
         </div>
         <div className="club-dialogue">
-          <p className="club-speaker">囲碁部の仲間</p>
           <p className="club-line" aria-live="polite">{LINES[line]}</p>
           <button className="club-talk" onClick={onTalk}>
             話す <span aria-hidden="true">▸</span>
