@@ -481,8 +481,6 @@ export default function App() {
             <span className="playlabel">対局する<small>9路盤・約5分</small></span>
             <span className="playarrow">›</span>
           </button>
-          <button className="online" onClick={() => show('オンライン対局は近日公開だよ')}>― オンライン対局 ―</button>
-
           <nav className="tabs">
             <button className="tab on">{ICONS.home}<span>ホーム</span></button>
             <button className="tab" onClick={() => show('キャラ一覧へ')}>{ICONS.chara}<span>キャラ</span></button>
