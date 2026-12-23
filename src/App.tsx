@@ -68,6 +68,7 @@ export default function App() {
   const [kataScoreHist, setKataScoreHist] = useState<number[] | null>(null)
   const [reviewOwnership, setReviewOwnership] = useState<Float32Array | null>(null)
   const [thinking, setThinking] = useState(false)
+  const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [revIdx, setRevIdx] = useState(0)
   const timer = useRef<number | undefined>(undefined)
@@ -254,7 +255,7 @@ export default function App() {
       setCandidates(top)
       setSay(
         top.length
-          ? `おすすめは光ってるところだよ（候補確率${Math.round(top[0].prob * 100)}%）`
+          ? '金色の1位がおすすめだよ'
           : '打てるところがないみたい',
       )
     } catch {
@@ -457,10 +458,14 @@ export default function App() {
           <div className="cpucard">
             <div className="info">
               <b>CPU</b> <span className="cpu-level">{LEVELS[level]}</span>
-              <div className="turn-info">{thinking ? '相手の手番' : 'あなたの番'}</div>
+              <div className="turn-info">
+                {thinking ? (
+                  <span className="thinking">思考中<span className="dots"><i>.</i><i>.</i><i>.</i></span></span>
+                ) : 'あなたの番'}
+              </div>
             </div>
             <div className="say">{say}</div>
-            <img className="face" src="/character.jpg" alt="" />
+            <div className="facewrap"><img src="/character.jpg" alt="" /></div>
           </div>
           <div className="boardwrap">
             <Board board={game.board} lastMove={game.lastMove} candidates={candidates}
@@ -478,9 +483,25 @@ export default function App() {
             <button className="think" onClick={think} disabled={evaluating}>✦ 候補手</button>
             <button className="look" onClick={look} disabled={evaluating}>▦ 形勢</button>
           </div>
+          {confirm && (
+            <div className="confirm-overlay" onClick={() => setConfirm(null)}>
+              <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
+                <p>{confirm === 'pass' ? '本当にパスしますか？' : '本当に投了しますか？'}</p>
+                <div className="confirm-btns">
+                  <button className="confirm-yes" onClick={() => {
+                    const a = confirm
+                    setConfirm(null)
+                    if (a === 'pass') pass()
+                    else resign()
+                  }}>はい</button>
+                  <button className="confirm-no" onClick={() => setConfirm(null)}>やめる</button>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="smallbtns">
-            <button onClick={pass} aria-label="パス" title="パス"><span>⤼</span>パス</button>
-            <button onClick={resign} aria-label="投了" title="投了"><span>⚑</span>投了</button>
+            <button onClick={() => !thinking && setConfirm('pass')} aria-label="パス" title="パス"><span>⤼</span>パス</button>
+            <button onClick={() => setConfirm('resign')} aria-label="投了" title="投了"><span>⚑</span>投了</button>
           </div>
         </div>
       )}
@@ -503,7 +524,7 @@ export default function App() {
       {screen === 'review' && (
         <div className="match-screen">
           <div className="matchtop">
-            <img className="face" src="/character.jpg" alt="" />
+            <div className="facewrap"><img src="/character.jpg" alt="" /></div>
             <div className="say">
               {revIdx === turningPoint && turningPoint
                 ? 'ここが分かれ目だったよ'
