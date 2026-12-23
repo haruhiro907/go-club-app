@@ -293,23 +293,23 @@ body{background:var(--navy-900);display:flex;justify-content:center}
 .club-feedback:hover{background:#263650}
 .club-feedback svg{width:18px;height:18px;flex:none}
 .club-scene{
-  position:relative;isolation:isolate;overflow:hidden;display:grid;
-  grid-template-rows:auto 1fr auto;align-items:start;gap:18px;
-  min-height:clamp(442px,60dvh,550px);padding:clamp(22px,3.7vw,50px);
+  position:relative;isolation:isolate;overflow:hidden;display:flex;
+  flex-direction:column;align-items:flex-start;justify-content:space-between;gap:18px;
+  height:clamp(442px,60dvh,550px);padding:clamp(22px,3.7vw,50px);
   border:1px solid #a98a56;border-radius:11px;background:#263046;
   box-shadow:0 7px 0 #070c16,0 16px 36px #070c1660
 }
-.club-room-art,.club-scene::after{position:absolute;inset:0;pointer-events:none}
-.club-room-art{width:100%;height:100%;object-fit:cover;object-position:center 51%;z-index:-2}
-.club-scene::after{
-  content:"";z-index:-1;
+.club-room-art,.club-room-art::after{position:absolute;inset:0;pointer-events:none}
+.club-room-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 51%}
+.club-room-art::after{
+  content:"";
   background:linear-gradient(90deg,#111b30 0%,#131f34f0 22%,#172338bb 41%,#19243b21 72%),linear-gradient(0deg,#141d31bb,transparent 31%);
   box-shadow:inset 0 0 0 5px #121b2b36
 }
 .club-room-tag,.club-intro,.club-dialogue,.club-scene-index{position:relative;z-index:1;justify-self:start;min-width:0}
 .club-room-tag{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid #b89c67;border-radius:3px;color:var(--club-paper);background:#162036;font-size:14px;font-weight:800;white-space:nowrap}
 .club-room-tag span{width:7px;height:7px;flex:none;transform:rotate(45deg);background:var(--club-gold)}
-.club-intro{align-self:center;color:var(--club-paper)}
+.club-intro{color:var(--club-paper)}
 .club-intro h1{font-size:clamp(48px,7vw,96px);font-weight:900;letter-spacing:-.065em;line-height:1.06;text-shadow:0 3px 12px #141a29}
 .club-intro > p{margin-top:15px;font-size:clamp(14px,1.5vw,18px);font-weight:700;line-height:1.6;text-shadow:0 2px 7px #10192a}
 .club-portrait{position:absolute;z-index:0;top:1%;bottom:0;left:42%;right:0;pointer-events:none}
@@ -355,15 +355,15 @@ body{background:var(--navy-900);display:flex;justify-content:center}
   .club-header{min-height:64px}
   .club-brand b{font-size:22px}
   .club-brand svg{width:35px;height:35px}
-  .club-scene{min-height:clamp(414px,62dvh,560px);padding:17px;gap:13px;grid-template-rows:auto auto 1fr}
-  .club-room-art{object-position:center 57%}
-  .club-scene::after{background:linear-gradient(108deg,#141f35f5,#172236b8 36%,#18223818 77%),linear-gradient(0deg,#141d31ad,transparent 29%)}
+  .club-scene{height:clamp(414px,62dvh,560px);padding:17px;gap:13px;justify-content:flex-start}
+  .club-room-art img{object-position:center 57%}
+  .club-room-art::after{background:linear-gradient(108deg,#141f35f5,#172236b8 36%,#18223818 77%),linear-gradient(0deg,#141d31ad,transparent 29%)}
   .club-intro{align-self:start}
   .club-intro h1{font-size:clamp(39px,10.25vw,63px)}
   .club-intro > p{margin-top:10px;max-width:11em}
   .club-portrait{top:7%;left:38%;right:-14%}
   .club-portrait img{height:146%;max-width:95%;object-fit:contain;object-position:top center}
-  .club-dialogue{width:min(100%,360px);align-self:end}
+  .club-dialogue{width:min(100%,360px);margin-top:auto}
   .club-scene-index{display:none}
   .club-actions{grid-template-columns:1fr;gap:12px;margin-top:15px}
   .club-play,.club-quest{min-height:78px}
