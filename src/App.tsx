@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
-import Board from './components/Board'
+import Board, { type CandidateMark } from './components/Board'
 import {
   atariPoints,
   boardAt,
@@ -8,11 +8,19 @@ import {
   cpuChoose,
   emptyBoard,
   estimate,
+  stateAt,
   tryMove,
   type BoardState,
   type Move,
   type Point,
 } from './game/go'
+import {
+  evaluate,
+  getKataGoStatus,
+  preloadKataGo,
+  subscribeKataGoStatus,
+  type KataGoStatus,
+} from './game/katago'
 
 type Screen = 'home' | 'mode' | 'match' | 'end' | 'review'
 
@@ -51,7 +59,12 @@ export default function App() {
   const [level, setLevel] = useState(1)
   const [game, setGame] = useState<Game>(newGame)
   const [say, setSay] = useState('よろしくね！黒番からどうぞ')
-  const [candidate, setCandidate] = useState<Point | null>(null)
+  const [candidates, setCandidates] = useState<CandidateMark[]>([])
+  const [ownership, setOwnership] = useState<Float32Array | null>(null)
+  const [kataStatus, setKataStatus] = useState<KataGoStatus>(getKataGoStatus)
+  const [evaluating, setEvaluating] = useState(false)
+  const [kataScoreHist, setKataScoreHist] = useState<number[] | null>(null)
+  const [reviewOwnership, setReviewOwnership] = useState<Float32Array | null>(null)
   const [thinking, setThinking] = useState(false)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [revIdx, setRevIdx] = useState(0)
@@ -64,10 +77,23 @@ export default function App() {
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
+  // KataGoの読み込み状態を購読し、モード選択・対局画面で先読みする
+  useEffect(() => subscribeKataGoStatus(setKataStatus), [])
+  useEffect(() => {
+    if (screen === 'mode' || screen === 'match') void preloadKataGo()
+  }, [screen])
+
+  const clearAssist = () => {
+    setCandidates([])
+    setOwnership(null)
+  }
+
   const startMatch = () => {
     window.clearTimeout(timer.current)
     setGame(newGame())
-    setCandidate(null)
+    clearAssist()
+    setKataScoreHist(null)
+    setReviewOwnership(null)
     setThinking(false)
     setSay('よろしくね！黒番からどうぞ')
     setScreen('match')
@@ -137,7 +163,7 @@ export default function App() {
       scoreHist: [...game.scoreHist, estimate(r.board)],
     }
     setGame(next)
-    setCandidate(null)
+    clearAssist()
     setSay(atariPoints(r.board, 1).length ? 'ここ、切られそうだよ' : 'いい手だね。次は白の番')
     cpuTurn(next)
   }
@@ -152,7 +178,7 @@ export default function App() {
       scoreHist: [...game.scoreHist, estimate(game.board)],
     }
     setGame(next)
-    setCandidate(null)
+    clearAssist()
     setSay('パスしたね')
     if (next.passes >= 2) finish(next)
     else cpuTurn(next)
@@ -165,31 +191,138 @@ export default function App() {
     setScreen('end')
   }
 
-  const think = () => {
-    const c = candidateChoose(game.board, game.ko)
-    setCandidate(c)
-    setSay(c ? 'おすすめは光ってるところだよ' : '打てるところがないみたい')
+  // 「考える」: KataGo候補手（上位3手）。未読み込み・失敗時は簡易評価にフォールバック
+  const think = async () => {
+    if (thinking || evaluating) return
+    if (kataStatus !== 'ready') {
+      void preloadKataGo()
+      const c = candidateChoose(game.board, game.ko)
+      setCandidates(c ? [c] : [])
+      setSay(
+        c
+          ? 'おすすめは光ってるところだよ（簡易評価）'
+          : '打てるところがないみたい',
+      )
+      return
+    }
+    const histLen = game.history.length
+    setEvaluating(true)
+    try {
+      const r = await evaluate(game.board, 1, game.history, game.ko)
+      if (histLen !== game.history.length) return
+      const top = r.candidates.slice(0, 3)
+      setCandidates(top)
+      setSay(
+        top.length
+          ? `KataGoのおすすめは光ってるところだよ（候補確率${Math.round(top[0].prob * 100)}%）`
+          : '打てるところがないみたい',
+      )
+    } catch {
+      const c = candidateChoose(game.board, game.ko)
+      setCandidates(c ? [c] : [])
+      setSay('KataGo評価に失敗したので簡易評価だよ。おすすめは光ってるところ')
+    } finally {
+      setEvaluating(false)
+    }
   }
 
-  const look = () => {
-    const e = estimate(game.board)
-    setSay(
-      e >= 0
-        ? `形勢は黒が約${e.toFixed(1)}目リードだよ`
-        : `形勢は白が約${Math.abs(e).toFixed(1)}目リードだよ`,
-    )
+  // 「盤面を見る」: KataGoの勝率・目数差＋ownershipで陣地を色付け。フォールバックあり
+  const look = async () => {
+    if (thinking || evaluating) return
+    if (kataStatus !== 'ready') {
+      void preloadKataGo()
+      const e = estimate(game.board)
+      setSay(
+        (e >= 0
+          ? `形勢は黒が約${e.toFixed(1)}目リードだよ`
+          : `形勢は白が約${Math.abs(e).toFixed(1)}目リードだよ`) +
+          '（簡易評価）',
+      )
+      return
+    }
+    const histLen = game.history.length
+    setEvaluating(true)
+    try {
+      const r = await evaluate(game.board, 1, game.history, game.ko)
+      if (histLen !== game.history.length) return
+      setOwnership(r.ownership) // 黒番評価なので黒視点のまま
+      const lead =
+        r.scoreLead >= 0
+          ? `黒が${r.scoreLead.toFixed(1)}目リード`
+          : `白が${Math.abs(r.scoreLead).toFixed(1)}目リード`
+      setSay(`KataGo評価：黒の勝率${Math.round(r.winrate * 100)}%・${lead}だよ`)
+    } catch {
+      const e = estimate(game.board)
+      setSay(
+        (e >= 0
+          ? `形勢は黒が約${e.toFixed(1)}目リードだよ`
+          : `形勢は白が約${Math.abs(e).toFixed(1)}目リードだよ`) +
+          '（簡易評価）',
+      )
+    } finally {
+      setEvaluating(false)
+    }
   }
 
   // ---- 振り返り ----
+  // KataGo評価が揃った手から目数差グラフを差し替える（未評価の手は簡易評価のまま）
+  const displayHist = kataScoreHist ?? game.scoreHist
   const turningPoint = useMemo(() => {
     let tp = 0
     let big = 0
-    for (let i = 1; i < game.scoreHist.length; i++) {
-      const d = Math.abs(game.scoreHist[i] - game.scoreHist[i - 1])
+    for (let i = 1; i < displayHist.length; i++) {
+      const d = Math.abs(displayHist[i] - displayHist[i - 1])
       if (d > big) { big = d; tp = i }
     }
     return tp
-  }, [game.scoreHist])
+  }, [displayHist])
+
+  useEffect(() => {
+    if (screen !== 'review') return
+    if (kataStatus !== 'ready') {
+      void preloadKataGo()
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      const hist = [...game.scoreHist]
+      for (let i = 0; i <= game.history.length; i++) {
+        if (cancelled) return
+        const { board, ko } = stateAt(game.history, i)
+        const pla = i % 2 === 0 ? 1 : 2
+        try {
+          const r = await evaluate(board, pla as 1 | 2, game.history.slice(0, i), ko)
+          hist[i] = pla === 1 ? r.scoreLead : -r.scoreLead // 黒視点に統一
+          if (!cancelled) setKataScoreHist([...hist])
+        } catch {
+          return // 失敗したら簡易評価のグラフのまま
+        }
+      }
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, kataStatus, game.history])
+
+  // 振り返り中の現在手の陣地（ownership）を薄く表示
+  useEffect(() => {
+    if (screen !== 'review' || kataStatus !== 'ready') return
+    let cancelled = false
+    const t = window.setTimeout(async () => {
+      const { board, ko } = stateAt(game.history, revIdx)
+      const pla = revIdx % 2 === 0 ? 1 : 2
+      try {
+        const r = await evaluate(board, pla as 1 | 2, game.history.slice(0, revIdx), ko)
+        if (cancelled) return
+        // 手番視点 → 黒視点に変換
+        setReviewOwnership(
+          pla === 1 ? r.ownership : r.ownership.map((v) => -v),
+        )
+      } catch {
+        if (!cancelled) setReviewOwnership(null)
+      }
+    }, 150)
+    return () => { cancelled = true; window.clearTimeout(t) }
+  }, [screen, kataStatus, revIdx, game.history])
 
   const reviewBoard = useMemo(() => boardAt(game.history, revIdx), [game.history, revIdx])
   const reviewLast = useMemo<Point | null>(() => {
@@ -199,15 +332,15 @@ export default function App() {
   }, [game.history, revIdx])
 
   const graphPoints = useMemo(() => {
-    const max = Math.max(10, ...game.scoreHist.map(Math.abs))
-    return game.scoreHist
+    const max = Math.max(10, ...displayHist.map(Math.abs))
+    return displayHist
       .map((v, i) => {
-        const px = game.scoreHist.length < 2 ? 4 : (i / (game.scoreHist.length - 1)) * 390 + 4
+        const px = displayHist.length < 2 ? 4 : (i / (displayHist.length - 1)) * 390 + 4
         const py = 45 - (v / max) * 38
         return `${px},${py}`
       })
       .join(' ')
-  }, [game.scoreHist])
+  }, [displayHist])
 
   const openReview = () => {
     setRevIdx(game.history.length)
@@ -290,11 +423,22 @@ export default function App() {
             <img className="face" src="/character.jpg" alt="" />
           </div>
           <div className="boardwrap">
-            <Board board={game.board} lastMove={game.lastMove} candidate={candidate}
-              showAtari onTap={tapBoard} />
+            <Board board={game.board} lastMove={game.lastMove} candidates={candidates}
+              ownership={ownership} showAtari onTap={tapBoard} />
           </div>
           <div className="score">
             黒 アゲハマ {game.captures[1]} ・ 白 アゲハマ {game.captures[2]}
+          </div>
+          <div className="kata-status">
+            {evaluating
+              ? 'KataGo評価中…'
+              : kataStatus === 'ready'
+                ? 'KataGo準備OK（候補手・形勢・陣地表示）'
+                : kataStatus === 'loading'
+                  ? 'KataGo読み込み中…（その間は簡易評価でアシスト）'
+                  : kataStatus === 'error'
+                    ? 'KataGo読み込み失敗（簡易評価でアシスト中）'
+                    : 'KataGo待機中'}
           </div>
           <div className="legend">
             <div>✦ 候補手<br /><span>おすすめの手</span></div>
@@ -302,8 +446,8 @@ export default function App() {
             <div>▦ 陣地<br /><span>形勢の目安</span></div>
           </div>
           <div className="assistbtns">
-            <button className="think" onClick={think}>💡 考える</button>
-            <button className="look" onClick={look}>盤面を見る</button>
+            <button className="think" onClick={think} disabled={evaluating}>💡 考える</button>
+            <button className="look" onClick={look} disabled={evaluating}>盤面を見る</button>
           </div>
           <div className="matchbtns">
             <button onClick={pass}>パス</button>
@@ -338,24 +482,25 @@ export default function App() {
             </div>
           </div>
           <div className="boardwrap">
-            <Board board={reviewBoard} lastMove={reviewLast} />
+            <Board board={reviewBoard} lastMove={reviewLast} ownership={reviewOwnership} />
           </div>
           <svg className="graph" viewBox="0 0 398 90" preserveAspectRatio="none">
             <line x1="0" y1="45" x2="398" y2="45" stroke="rgba(255,255,255,.35)" />
             <polyline points={graphPoints} fill="none" stroke="#c9a45c" strokeWidth="2.5" />
             {turningPoint > 0 && (
               <circle
-                cx={(turningPoint / Math.max(1, game.scoreHist.length - 1)) * 390 + 4}
-                cy={45 - (game.scoreHist[turningPoint] /
-                  Math.max(10, ...game.scoreHist.map(Math.abs))) * 38}
+                cx={(turningPoint / Math.max(1, displayHist.length - 1)) * 390 + 4}
+                cy={45 - (displayHist[turningPoint] /
+                  Math.max(10, ...displayHist.map(Math.abs))) * 38}
                 r="5" fill="#e5484d"
               />
             )}
           </svg>
           <div className="score">
             {revIdx}手目 / 全{game.history.length}手　目数差{' '}
-            {game.scoreHist[revIdx] >= 0 ? '黒+' : '白+'}
-            {Math.abs(game.scoreHist[revIdx] ?? 0).toFixed(1)}
+            {(displayHist[revIdx] ?? 0) >= 0 ? '黒+' : '白+'}
+            {Math.abs(displayHist[revIdx] ?? 0).toFixed(1)}
+            {kataScoreHist ? '（KataGo）' : ''}
           </div>
           <div className="matchbtns">
             <button onClick={() => setRevIdx(Math.max(0, revIdx - 1))}>◀ 戻る</button>

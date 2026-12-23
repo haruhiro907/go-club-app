@@ -3,7 +3,7 @@
 // 簡略化: シチョウ（ラダー）プレーン 14-17 は未実装（0埋め）、
 // 陣地プレーン 18/19 は簡易計算。核の検証（候補手・形勢が実用速度で出るか）用。
 import type { BoardState, Color, Move, Point } from './go'
-import { N, KOMI, opponent } from './go'
+import { N, KOMI, opponent, tryMove } from './go'
 
 export const MODEL_URL =
   new URLSearchParams(location.search).get('model') ??
@@ -127,10 +127,40 @@ export function encodeInputs(
   return { bin, global }
 }
 
+export type KataGoStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+let kataStatus: KataGoStatus = 'idle'
+const statusListeners = new Set<(s: KataGoStatus) => void>()
+
+function setKataStatus(s: KataGoStatus) {
+  kataStatus = s
+  statusListeners.forEach((cb) => cb(s))
+}
+
+export function getKataGoStatus(): KataGoStatus {
+  return kataStatus
+}
+
+export function subscribeKataGoStatus(cb: (s: KataGoStatus) => void): () => void {
+  statusListeners.add(cb)
+  return () => statusListeners.delete(cb)
+}
+
+/** モデルを先読みする。失敗しても例外は投げず、状態を error にする（再試行可）。 */
+export async function preloadKataGo(): Promise<boolean> {
+  try {
+    await loadSession()
+    return true
+  } catch {
+    return false
+  }
+}
+
 let sessionPromise: Promise<{ session: unknown; backend: string; loadMs: number }> | null = null
 
 async function loadSession() {
   if (!sessionPromise) {
+    setKataStatus('loading')
     sessionPromise = (async () => {
       const t0 = performance.now()
       const ort = await import('onnxruntime-web')
@@ -146,8 +176,14 @@ async function loadSession() {
           executionProviders: ['wasm'],
         })
       }
+      setKataStatus('ready')
       return { session, backend, loadMs: performance.now() - t0 }
-    })()
+    })().catch((e) => {
+      // 失敗時は次回再試行できるように戻す
+      sessionPromise = null
+      setKataStatus('error')
+      throw e
+    })
   }
   return sessionPromise
 }
@@ -185,6 +221,7 @@ export async function evaluate(
     for (let x = 0; x < N; x++) {
       if (board[y][x] !== 0) continue
       if (ko && ko.x === x && ko.y === y) continue
+      if (!tryMove(board, x, y, pla, ko)) continue // 自殺手など非合法手を除く
       const logit = policy[y * N + x]
       logits.push({ x, y, logit })
       if (logit > maxLogit) maxLogit = logit
