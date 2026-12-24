@@ -56,6 +56,41 @@ const newGame = (): Game => ({
   lastMove: null,
 })
 
+// 対局状態の保存（Safariのタブ再読み込み・誤リロード対策）。
+// 棋譜とレベルだけ保存し、復帰時に盤面を再現する。
+const SAVE_KEY = 'go-club-save-v1'
+interface SavedGame { level: number; history: Move[]; scoreHist: number[] }
+function loadSave(): SavedGame | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY)
+    if (!raw) return null
+    const v = JSON.parse(raw) as SavedGame
+    if (!Array.isArray(v.history) || !v.history.length) return null
+    return v
+  } catch { return null }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY) } catch { /* 無視 */ } }
+// 棋譜を再生して対局状態を復元する。打てない手が混ざっていたら null
+function replayGame(history: Move[], scoreHist: number[]): Game | null {
+  let g = newGame()
+  for (const h of history) {
+    if ('pass' in h) {
+      g = { ...g, passes: g.passes + 1, ko: null, history: [...g.history, h] }
+      continue
+    }
+    const r = tryMove(g.board, h.x, h.y, h.color, g.ko)
+    if (!r) return null
+    g = {
+      ...g, board: r.board, ko: r.ko, passes: 0, lastMove: { x: h.x, y: h.y },
+      captures: { ...g.captures, [h.color]: g.captures[h.color] + r.captured.length },
+      history: [...g.history, h],
+    }
+  }
+  g.scoreHist = Array.isArray(scoreHist) && scoreHist.length === history.length + 1
+    ? scoreHist : [0, ...history.map(() => estimate(g.board))]
+  return g
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [line, setLine] = useState(0)
@@ -74,6 +109,7 @@ export default function App() {
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
+  const [saved, setSaved] = useState<SavedGame | null>(loadSave)
   const gameRef = useRef(game)
   gameRef.current = game
   const sayRef = useRef(say)
@@ -101,6 +137,15 @@ export default function App() {
   useEffect(() => {
     if (screen === 'mode' || screen === 'match') void preloadKataGo()
   }, [screen])
+
+  // 対局中は棋譜を保存する。終局（両者パス）したら消す
+  useEffect(() => {
+    if (screen !== 'match' || !game.history.length) return
+    if (game.passes >= 2) { clearSave(); setSaved(null); return }
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ level, history: game.history, scoreHist: game.scoreHist }))
+    } catch { /* 保存できなくても対局は続ける */ }
+  }, [screen, game, level])
 
   const clearAssist = () => {
     setCandidates([])
@@ -160,6 +205,7 @@ export default function App() {
   }
 
   const startMatch = () => {
+    clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
     cpuSeq.current++
     setGame(newGame())
@@ -173,8 +219,32 @@ export default function App() {
     setScreen('match')
   }
 
+  // 保存された対局へ戻る
+  const resumeMatch = () => {
+    if (!saved) return
+    const g = replayGame(saved.history, saved.scoreHist)
+    if (!g) { clearSave(); setSaved(null); return }
+    window.clearTimeout(timer.current)
+    cpuSeq.current++
+    setLevel(saved.level)
+    setGame(g)
+    clearAssist(); setLiveOwnership(null); evalCache.current = null
+    setHighlights(null); lastPhase.current = null
+    setScreen('match')
+    const last = g.history[g.history.length - 1]
+    if (last && last.color === 1) {
+      // 黒の手で止まっていたらCPUの番から再開
+      setSay('おかえり！続きからだね')
+      cpuTurn(g)
+    } else {
+      setThinking(false)
+      setSay('おかえり！続きからだね。黒番どうぞ')
+    }
+  }
+
   // 終局判定。KataGoが使えれば ownership で数え、だめなら簡易計算
   const finish = async (g: Game) => {
+    clearSave(); setSaved(null)
     const seq = cpuSeq.current
     let diff = estimate(g.board)
     let judgedByKata = false
@@ -227,6 +297,13 @@ export default function App() {
       }
       await wait
       if (seq !== cpuSeq.current) return
+      // 打てない点（コウ・占有・自殺手等）を選んでいたら簡易CPUに差し替え、
+      // それでも打てなければパスにして対局を止めない
+      if (pick && !tryMove(g.board, pick.x, pick.y, 2, g.ko)) {
+        const last = g.history[g.history.length - 1]
+        pick = cpuChoose(g.board, g.ko, level, !!last && 'pass' in last)
+        if (pick && !tryMove(g.board, pick.x, pick.y, 2, g.ko)) pick = null
+      }
       let next: Game
       if (!pick) {
         next = {
@@ -238,7 +315,8 @@ export default function App() {
         }
         // 実況は下の updateCommentary で出す
       } else {
-        const r = tryMove(g.board, pick.x, pick.y, 2, g.ko)!
+        const r = tryMove(g.board, pick.x, pick.y, 2, g.ko)
+        if (!r) { setThinking(false); return } // 念のための最終防衛
         next = {
           ...g,
           board: r.board,
@@ -314,6 +392,7 @@ export default function App() {
   }
 
   const resign = () => {
+    clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
     cpuSeq.current++
     setThinking(false)
@@ -415,6 +494,8 @@ export default function App() {
           onPlay={() => setScreen('mode')}
           onFeedback={() => setFeedbackOpen(true)}
           finished={result.text !== ''}
+          resume={saved ? { moves: saved.history.length, levelName: LEVELS[saved.level] ?? '' } : null}
+          onResume={resumeMatch}
         />
       )}
 

@@ -212,3 +212,9 @@
 @media (prefers-reduced-motion:reduce){
   .club-play{transition:none}
 }
+
+.club-resume{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:19px;padding:16px 20px;border:1.5px solid var(--gold-line,rgba(201,164,92,.8));border-radius:7px;background:rgba(20,28,48,.92);color:#fff;text-align:left;cursor:pointer}
+.club-resume span:first-child{display:grid;gap:2px}
+.club-resume strong{font-size:19px}
+.club-resume span span{font-size:13px;opacity:.8}
+.club-resume + .club-actions{margin-top:14px}

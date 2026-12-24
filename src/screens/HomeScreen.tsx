@@ -30,12 +30,14 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, finished }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, finished, resume, onResume }: {
   line: number
   onTalk: () => void
   onPlay: () => void
   onFeedback: () => void
   finished: boolean
+  resume: { moves: number; levelName: string } | null
+  onResume: () => void
 }) {
   const [portraitMissing, setPortraitMissing] = useState(false)
 
@@ -74,6 +76,12 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, finished 
         <div className="club-scene-index" aria-hidden="true">01 <span /> CLUBROOM</div>
       </section>
 
+      {resume && (
+        <button className="club-resume" onClick={onResume}>
+          <span><strong>続きから</strong><span>{resume.levelName}・{resume.moves}手目まで進んでるよ</span></span>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
       <div className="club-actions">
         <button className="club-play" onClick={onPlay}>
           <span className="club-play-icon"><ClubMark board /></span>

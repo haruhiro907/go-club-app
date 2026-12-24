@@ -59,6 +59,7 @@ export function tryMove(
   color: Color,
   ko: Point | null,
 ): MoveResult | null {
+  if (x < 0 || x >= N || y < 0 || y >= N) return null
   if (board[y][x] !== 0) return null
   if (ko && ko.x === x && ko.y === y) return null
   const next = board.map((row) => [...row]) as BoardState
