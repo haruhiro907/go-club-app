@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { type CandidateMark } from './components/Board'
 import FeedbackBox from './components/FeedbackBox'
+import Onboarding, { shouldShowOnboarding } from './components/Onboarding'
 import HomeScreen, { LINES } from './screens/HomeScreen'
 import ModeScreen, { LEVELS } from './screens/ModeScreen'
 import MatchScreen from './screens/MatchScreen'
@@ -108,6 +109,8 @@ export default function App() {
   const [thinking, setThinking] = useState(false)
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  // 初回だけ表示する案内（localStorageに表示済みフラグ）
+  const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [saved, setSaved] = useState<SavedGame | null>(loadSave)
   const gameRef = useRef(game)
@@ -577,6 +580,10 @@ export default function App() {
 
       {feedbackOpen && (
         <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
+      )}
+
+      {onboardingOpen && screen === 'home' && (
+        <Onboarding onClose={() => setOnboardingOpen(false)} />
       )}
     </div>
   )
