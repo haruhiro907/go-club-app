@@ -1,0 +1,50 @@
+/* 対局画面 */
+/* ---- 対局・振り返り ---- */
+.match-screen{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,var(--navy-600),#0a1428 70%);overflow:auto}
+.matchtop{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.cpucard{display:flex;align-items:center;gap:10px;margin:12px 14px 4px}
+.cpucard .info{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(201,164,92,.6);border-radius:16px;padding:10px 14px}
+.cpucard .say{flex:1.2}
+.cpu-level{color:var(--gold-text)}
+.turn-info{color:var(--text-sub);font-size:13px}
+.score{text-align:center;color:var(--text-sub);font-size:14px;padding:6px 0}
+.assistbtns{display:flex;gap:10px;margin:0 14px}
+.assistbtns button{flex:1;padding:14px;border-radius:14px;font-weight:900;font-size:16px;cursor:pointer}
+.think{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700);border:2px solid var(--gold-300)}
+.look{background:rgba(255,255,255,.07);color:#fff;border:1px solid var(--gold-line)}
+.smallbtns{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px 16px}
+.smallbtns button{display:flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:var(--text-sub);font-size:12px;font-weight:700;cursor:pointer}
+.smallbtns button span{font-size:14px;line-height:1}
+.smallbtns button:active{transform:scale(.94)}
+.matchbtns{display:flex;gap:10px;justify-content:center;padding:14px}
+.matchbtns button{flex:1;padding:9px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-weight:700;cursor:pointer}
+.matchbtns button:active{transform:scale(.95)}
+.kata-status{text-align:center;color:var(--text-sub);font-size:11px;padding:2px 0 0;opacity:.85}
+.assistbtns button:disabled{opacity:.55}
+
+/* ---- 思考中アニメーション ---- */
+.thinking{color:var(--gold-text);font-weight:700}
+.thinking .dots i{font-style:normal;animation:thinkdot 1.1s infinite}
+.thinking .dots i:nth-child(2){animation-delay:.18s}
+.thinking .dots i:nth-child(3){animation-delay:.36s}
+@keyframes thinkdot{0%,60%,100%{opacity:.15}30%{opacity:1}}
+
+/* ---- 確認ダイアログ ---- */
+.confirm-overlay{position:absolute;inset:0;z-index:20;background:rgba(5,10,24,.62);display:flex;align-items:center;justify-content:center}
+.confirm-box{background:linear-gradient(180deg,var(--navy-600),var(--navy-800));border:2px solid var(--gold-line);border-radius:20px;padding:24px 22px;width:min(320px,84%);text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.confirm-box p{font-size:18px;font-weight:800;margin-bottom:18px}
+.confirm-btns{display:flex;gap:10px}
+.confirm-btns button{flex:1;padding:12px;border-radius:999px;font-weight:900;font-size:15px;cursor:pointer}
+.confirm-yes{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700);border:2px solid var(--gold-300)}
+.confirm-no{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.4)}
+.confirm-btns button:active{transform:scale(.95)}
+
+
+/* ---- 盤位置の固定（2026-12-24） ----
+   コメントの行数で盤が上下しないよう、コメント領域の高さを固定する。
+   盤は少し下めに置き、コメントとは独立させる。 */
+.match-screen{display:flex;flex-direction:column}
+.cpucard{align-items:stretch;height:104px;flex:none}
+.cpucard .info{display:flex;flex-direction:column;justify-content:center}
+.cpucard .say{height:104px;overflow-y:auto;align-self:stretch}
+.boardwrap{flex:none;margin-top:auto}

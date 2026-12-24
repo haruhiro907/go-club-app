@@ -1,0 +1,56 @@
+/* 振り返り画面 */
+.graph{display:block;width:calc(100% - 24px);height:90px;margin:8px auto;background:rgba(255,255,255,.06);border-radius:12px}
+.rev-slider{display:block;width:86%;margin:4px auto 16px;accent-color:var(--gold-500)}
+
+/* ---- 振り返り（検討）画面 ---- */
+.review-screen{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,var(--navy-600),#0a1428 70%);overflow:auto;padding-bottom:18px}
+.review-head{display:flex;align-items:center;gap:10px;margin:12px 14px 6px}
+.review-head .say{flex:1}
+.review-status{display:flex;flex-wrap:wrap;gap:6px;margin:4px 14px 8px}
+.review-chip{background:rgba(255,255,255,.07);border:1px solid rgba(201,164,92,.55);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;color:var(--text-sub)}
+.review-chip.strong{color:var(--gold-text);border-color:var(--gold-line)}
+.review-chip.turning{color:#ffb3b7;border-color:rgba(229,72,77,.8);background:rgba(229,72,77,.14)}
+.review-chip.dim{opacity:.75;font-weight:600}
+.review-board{position:relative}
+.review-board.studying{border-color:var(--gold-400);box-shadow:0 0 26px rgba(227,185,84,.45),0 16px 40px rgba(0,0,0,.5)}
+.review-board-note{margin-top:8px;text-align:center;color:var(--gold-text);font-size:12.5px;font-weight:700}
+.explain-card{margin:10px 14px 0;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(201,164,92,.65);border-radius:18px;padding:13px 16px}
+.explain-card.good{border-color:rgba(46,196,120,.6)}
+.explain-title{font-size:12.5px;font-weight:800;color:var(--text-sub);letter-spacing:.04em}
+.explain-badge{margin-left:8px;background:rgba(229,72,77,.9);color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:900}
+.explain-headline{margin-top:5px;font-size:16.5px;font-weight:800;line-height:1.45}
+.explain-detail{margin-top:4px;color:var(--text-sub);font-size:13.5px;line-height:1.55}
+.explain-preview{margin-top:10px;width:100%;padding:10px;border-radius:999px;border:1px solid var(--gold-line);background:rgba(227,185,84,.14);color:var(--gold-text);font-weight:900;font-size:14px;cursor:pointer}
+.explain-preview.on{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700)}
+.explain-preview:active{transform:scale(.98)}
+.graph-card{margin:10px 14px 0;background:rgba(255,255,255,.05);border:1px solid rgba(201,164,92,.45);border-radius:18px;padding:8px 8px 2px}
+.graph-labels{display:flex;justify-content:space-between;padding:0 8px;color:var(--text-sub);font-size:11px;font-weight:700}
+.graph-hint{color:var(--gold-text)}
+.review-graph{width:100%;height:124px;margin:2px 0 4px;background:none;border-radius:0;touch-action:none;cursor:pointer}
+.turning-pulse{transform-origin:center;transform-box:fill-box;animation:turningpulse 1.4s ease-in-out infinite}
+@keyframes turningpulse{0%,100%{transform:scale(.65);opacity:.9}50%{transform:scale(1.25);opacity:.35}}
+.costly-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 14px 0}
+.costly-label{color:var(--text-sub);font-size:12.5px;font-weight:800}
+.costly-chip{padding:5px 12px;border-radius:999px;border:1px solid rgba(229,72,77,.65);background:rgba(229,72,77,.12);color:#ffb3b7;font-weight:800;font-size:12.5px;cursor:pointer}
+.costly-chip.on{background:rgba(229,72,77,.85);color:#fff}
+.costly-chip:active{transform:scale(.95)}
+.review-nav{display:flex;gap:8px;align-items:stretch;margin:12px 14px 2px}
+.review-nav button{flex:1;padding:10px 0;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.07);color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.review-nav button:active{transform:scale(.95)}
+.review-nav .review-nav-turning{flex:1.7;color:#ffb3b7;border-color:rgba(229,72,77,.7);background:rgba(229,72,77,.12);font-size:13.5px}
+.review-actions{display:flex;gap:10px;margin:10px 14px 0}
+.review-actions.sub{margin-top:8px}
+.review-btn{flex:1;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.07);color:#fff;font-weight:900;font-size:15px;cursor:pointer}
+.review-btn.gold{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700);border:2px solid var(--gold-300)}
+.review-btn.on{outline:2px solid var(--gold-300);outline-offset:1px}
+.review-btn:disabled{opacity:.45}
+.review-btn:active{transform:scale(.97)}
+
+
+/* 盤位置の固定（2026-12-24）振り返り分 */
+.review-head{align-items:stretch}
+.review-head .say{height:104px;overflow-y:auto}
+.review-status{flex-wrap:nowrap;height:30px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.review-status::-webkit-scrollbar{display:none}
+.review-chip{flex:none}
+

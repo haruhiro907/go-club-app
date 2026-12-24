@@ -1,0 +1,10 @@
+/* 対局・振り返り共通: キャラの吹き出し・盤まわり */
+.face{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top;border:2px solid var(--gold-line)}
+.say{background:#fff;color:var(--navy-700);border-radius:14px;padding:9px 13px;font-weight:700;flex:1;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.boardwrap{margin:4px 12px;padding:10px;background:linear-gradient(180deg,#1b2c4f,#0d1526);border:2px solid var(--gold-line);border-radius:22px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.board-canvas{display:block;width:100%;height:auto;background:#dcb35c;border-radius:8px;touch-action:manipulation;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+/* ---- キャラアイコン（顔を大きく） ---- */
+.facewrap{position:relative;flex:none;width:92px;height:92px;border-radius:50%;overflow:hidden;border:3px solid var(--gold-line);box-shadow:0 0 0 2px rgba(255,233,176,.35),0 8px 24px rgba(0,0,0,.45);background:#fff}
+.facewrap img{position:absolute;width:185%;left:-42.5%;top:-4%}
+.facewrap::after{content:"✦";position:absolute;right:4px;bottom:2px;color:var(--gold-400);font-size:16px;text-shadow:0 0 8px rgba(227,185,84,.9)}
+

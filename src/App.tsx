@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
-import Board, { type CandidateMark } from './components/Board'
+import { type CandidateMark } from './components/Board'
 import FeedbackBox from './components/FeedbackBox'
+import HomeScreen, { LINES } from './screens/HomeScreen'
+import ModeScreen, { LEVELS } from './screens/ModeScreen'
+import MatchScreen from './screens/MatchScreen'
+import EndScreen from './screens/EndScreen'
 import ReviewScreen from './screens/ReviewScreen'
 import {
   candidateChoose,
@@ -31,102 +35,6 @@ import {
 } from './game/commentary'
 
 type Screen = 'home' | 'mode' | 'match' | 'end' | 'review'
-
-const LINES = [
-  'おかえり！プリン食べたら、一局どう？',
-  'どこに打つか迷ったら、私がヒントを出すよ。',
-  '今日は小さい盤で打とう。私もそばで見てるね。',
-  '負けても大丈夫。あとで一緒に振り返ろう！',
-]
-
-function ClubMark({ board = false }: { board?: boolean }) {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      {board ? (
-        <>
-          <rect x="4" y="4" width="40" height="40" rx="4" fill="#e9bf76" stroke="#39291c" strokeWidth="2" />
-          <path d="M14 9v30m10-30v30M34 9v30M9 14h30M9 24h30M9 34h30" stroke="#835528" />
-          <circle cx="14" cy="14" r="4.5" fill="#22293b" />
-          <circle cx="24" cy="24" r="4.5" fill="#fff5df" stroke="#956b3f" strokeWidth=".7" />
-          <circle cx="34" cy="34" r="4.5" fill="#22293b" />
-        </>
-      ) : (
-        <>
-          <path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M24 9v30M9 24h30" stroke="currentColor" strokeOpacity=".5" />
-          <circle cx="19" cy="20" r="7" fill="currentColor" />
-          <circle cx="29" cy="28" r="7" fill="#141c30" stroke="currentColor" strokeWidth="1.4" />
-        </>
-      )}
-    </svg>
-  )
-}
-
-function ClubHome({ line, onTalk, onPlay, onFeedback, finished }: {
-  line: number
-  onTalk: () => void
-  onPlay: () => void
-  onFeedback: () => void
-  finished: boolean
-}) {
-  const [portraitMissing, setPortraitMissing] = useState(false)
-
-  return (
-    <main className="club-home" aria-labelledby="club-heading">
-      <header className="club-header">
-        <div className="club-brand">
-          <ClubMark />
-          <div><b>囲碁部</b><span>GO CLUB</span></div>
-        </div>
-        <button className="club-feedback" onClick={onFeedback}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" strokeLinejoin="round" /><path d="M8 9h8m-8 3h5" /></svg>
-          改善ボックス
-        </button>
-      </header>
-
-      <section className="club-scene" aria-labelledby="club-heading">
-        <div className="club-room-art" aria-hidden="true"><img src="/clubroom-day.jpg" alt="" /></div>
-        <div className="club-room-tag"><span />放課後の部室</div>
-        <div className="club-portrait">
-          {portraitMissing ? (
-            <p className="club-portrait-fallback">立ち絵を表示できませんでした</p>
-          ) : (
-            <img src="/character.png" alt="プリンを手にしたミント色の髪の部員" onError={() => setPortraitMissing(true)} />
-          )}
-        </div>
-        <div className="club-intro">
-          <h1 id="club-heading">放課後、<br />一局どう？</h1>
-        </div>
-        <div className="club-dialogue">
-          <p className="club-line" aria-live="polite">{LINES[line]}</p>
-          <button className="club-talk" onClick={onTalk}>
-            話す <span aria-hidden="true">▸</span>
-          </button>
-        </div>
-        <div className="club-scene-index" aria-hidden="true">01 <span /> CLUBROOM</div>
-      </section>
-
-      <div className="club-actions">
-        <button className="club-play" onClick={onPlay}>
-          <span className="club-play-icon"><ClubMark board /></span>
-          <span className="club-play-copy"><strong>対局する</strong><span>CPU戦・9路盤・約5分</span></span>
-          <span className="club-play-arrow" aria-hidden="true">→</span>
-        </button>
-        <section className="club-quest" aria-label="部活ミッション">
-          <div className="club-quest-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
-              {finished ? <path d="m8 16 5 5L24 10" strokeWidth="2" /> : <><path d="m16 5 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L16 5Z" strokeLinejoin="round" /><path d="M16 2v1m0 24v3" /></>}
-            </svg>
-          </div>
-          <div><p className="club-quest-label">部活ミッション</p><p className="club-quest-name">一局打つ</p><p className="club-quest-reward">報酬：新しい表情</p></div>
-          <span className="club-quest-count" aria-label={finished ? '1局達成' : '0局、目標1局'}>{finished ? '1 / 1' : '0 / 1'}</span>
-        </section>
-      </div>
-    </main>
-  )
-}
-
-const LEVELS = ['入門', '初級', '中級', '上級']
 
 interface Game {
   board: BoardState
@@ -501,7 +409,7 @@ export default function App() {
   return (
     <div className={screen === 'home' ? 'phone phone--club' : 'phone'}>
       {screen === 'home' && (
-        <ClubHome
+        <HomeScreen
           line={line}
           onTalk={() => setLine((current) => (current + 1) % LINES.length)}
           onPlay={() => setScreen('mode')}
@@ -511,100 +419,46 @@ export default function App() {
       )}
 
       {screen === 'mode' && (
-        <div className="panel">
-          <button className="back" onClick={() => setScreen('home')}>← ホーム</button>
-          <h1>対局モード</h1>
-          <div className="card recommended" onClick={startMatch}>
-            <b>CPU戦 ・ 9路盤</b>
-            <p>約5分。アシスト付きで打てるよ。</p>
-          </div>
-          <div className="card locked">
-            <b>🔒 CPU戦 ・ 11路盤</b>
-            <p>卒業先。9路に慣れたら解放されるよ。</p>
-          </div>
-          <div className="card locked">
-            <b>オンライン対局</b>
-            <p>近日公開</p>
-          </div>
-          <h1 className="subhead">CPUの強さ</h1>
-          <div className="strength">
-            {LEVELS.map((name, i) => (
-              <button key={name} className={level === i ? 'on' : ''} onClick={() => setLevel(i)}>
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
+        <ModeScreen
+          level={level}
+          onLevel={setLevel}
+          onStart={startMatch}
+          onHome={() => setScreen('home')}
+        />
       )}
 
       {screen === 'match' && (
-        <div className="match-screen">
-          <div className="cpucard">
-            <div className="info">
-              <b>CPU</b> <span className="cpu-level">{LEVELS[level]}</span>
-              <div className="turn-info">
-                {thinking ? (
-                  <span className="thinking">思考中<span className="dots"><i>.</i><i>.</i><i>.</i></span></span>
-                ) : 'あなたの番'}
-              </div>
-            </div>
-            <div className="say">{say}</div>
-            <div className="facewrap"><img src="/character.jpg" alt="" /></div>
-          </div>
-          <div className="boardwrap">
-            <Board board={game.board} lastMove={game.lastMove} candidates={candidates}
-              ownership={ownership} atariOwnership={liveOwnership}
-              showAtari highlights={highlights} onTap={tapBoard} />
-          </div>
-          <div className="score">
-            ● 黒の取石 {game.captures[1]}　・　○ 白の取石 {game.captures[2]}
-          </div>
-          {(evaluating || kataStatus === 'loading' || kataStatus === 'error') && (
-            <div className="kata-status">
-              {evaluating ? '評価中…' : kataStatus === 'loading' ? '読み込み中…' : '簡易評価で対局中'}
-            </div>
-          )}
-          <div className="assistbtns">
-            <button className="think" onClick={think} disabled={evaluating}>✦ 候補手</button>
-            <button className="look" onClick={look} disabled={evaluating}>▦ 形勢</button>
-          </div>
-          {confirm && (
-            <div className="confirm-overlay" onClick={() => setConfirm(null)}>
-              <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
-                <p>{confirm === 'pass' ? '本当にパスしますか？' : '本当に投了しますか？'}</p>
-                <div className="confirm-btns">
-                  <button className="confirm-yes" onClick={() => {
-                    const a = confirm
-                    setConfirm(null)
-                    if (a === 'pass') pass()
-                    else resign()
-                  }}>はい</button>
-                  <button className="confirm-no" onClick={() => setConfirm(null)}>やめる</button>
-                </div>
-              </div>
-            </div>
-          )}
-          <div className="smallbtns">
-            <button onClick={() => !thinking && setConfirm('pass')} aria-label="パス" title="パス"><span>⤼</span>パス</button>
-            <button onClick={() => setConfirm('resign')} aria-label="投了" title="投了"><span>⚑</span>投了</button>
-          </div>
-        </div>
+        <MatchScreen
+          levelName={LEVELS[level]}
+          thinking={thinking}
+          say={say}
+          board={game.board}
+          lastMove={game.lastMove}
+          candidates={candidates}
+          ownership={ownership}
+          liveOwnership={liveOwnership}
+          highlights={highlights}
+          onTap={tapBoard}
+          captures={game.captures}
+          evaluating={evaluating}
+          kataStatus={kataStatus}
+          onThink={think}
+          onLook={look}
+          confirm={confirm}
+          setConfirm={setConfirm}
+          onPass={pass}
+          onResign={resign}
+        />
       )}
 
       {screen === 'end' && (
-        <div className="panel end-panel">
-          <img className="endchar" src="/character.jpg" alt="" />
-          <h1>{result.title}</h1>
-          <p className="end-text">{result.text}</p>
-          <div className="unlock static">
-            <b>新しい表情が解放された！</b>
-            <div className="bar"><i className="full" /></div>
-          </div>
-          <button className="bigbtn" onClick={() => setScreen('review')}>振り返る</button>
-          <button className="subbtn" onClick={startMatch}>もう一局</button>
-          <button className="subbtn" onClick={() => setFeedbackOpen(true)}>✎ 改善ボックスに意見を送る</button>
-          <button className="subbtn" onClick={() => setScreen('home')}>ホームへ</button>
-        </div>
+        <EndScreen
+          result={result}
+          onReview={() => setScreen('review')}
+          onRematch={startMatch}
+          onFeedback={() => setFeedbackOpen(true)}
+          onHome={() => setScreen('home')}
+        />
       )}
 
       {screen === 'review' && (

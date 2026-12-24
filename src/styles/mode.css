@@ -1,0 +1,17 @@
+/* ---- モード選択 ---- */
+.panel{position:absolute;inset:0;background:linear-gradient(180deg,#1b2c4f,#0d1526);padding:20px 16px;overflow:auto}
+.panel h1{font-size:22px;margin:8px 0 18px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.panel h1.subhead{font-size:17px}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(201,164,92,.6);border-radius:18px;padding:18px;margin-bottom:14px;cursor:pointer;transition:transform .15s,background .15s}
+.card:active{transform:scale(.98);background:rgba(255,255,255,.12)}
+.card.locked{opacity:.55;cursor:default}
+.card b{font-size:19px;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.card p{color:var(--text-sub);margin-top:6px;font-size:14px}
+.card.recommended{position:relative;border:2px solid var(--gold-line);background:linear-gradient(135deg,var(--navy-500),var(--navy-700));box-shadow:0 0 22px rgba(227,185,84,.35);margin-top:14px}
+.card.recommended::after{content:"おすすめ";position:absolute;top:-12px;right:16px;background:linear-gradient(180deg,var(--gold-400),var(--gold-600));color:var(--navy-700);font-size:12px;font-weight:900;padding:3px 12px;border-radius:999px}
+.card.recommended b{font-size:24px;color:var(--gold-text)}
+.back{background:none;border:1px solid var(--gold-line);color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
+.strength{display:flex;gap:8px;margin-top:8px}
+.strength button{flex:1;padding:12px 0;border-radius:12px;border:1px solid var(--gold-line);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer}
+.strength button.on{background:var(--gold-line);color:var(--navy-700)}
+

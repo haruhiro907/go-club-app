@@ -1,0 +1,9 @@
+/* 共通: 変数・リセット・画面枠 */
+:root{
+  --navy-900:#081026;--navy-800:#0D1526;--navy-700:#16233F;--navy-600:#1D3260;--navy-500:#24406E;
+  --gold-300:#FFE9B0;--gold-400:#F6DD9A;--gold-500:#E3B954;--gold-600:#C9973F;
+  --gold-line:#C9A45C;--gold-text:#E8CF8F;--text:#fff;--text-sub:#CFD8EA;--danger:#E5484D;
+}
+*{box-sizing:border-box;margin:0;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+body{background:var(--navy-900);display:flex;justify-content:center}
+.phone{position:relative;width:min(430px,100vw);height:min(932px,100dvh);overflow:hidden;background:var(--navy-700);color:var(--text);box-shadow:0 0 60px rgba(0,0,0,.6)}
