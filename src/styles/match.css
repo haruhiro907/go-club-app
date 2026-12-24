@@ -48,3 +48,4 @@
 .cpucard .info{display:flex;flex-direction:column;justify-content:center}
 .cpucard .say{height:104px;overflow-y:auto;align-self:stretch}
 .boardwrap{flex:none;margin-top:auto}
+.smallbtns button:disabled{opacity:.4;cursor:default}

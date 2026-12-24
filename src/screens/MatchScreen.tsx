@@ -6,7 +6,7 @@ import type { Highlight } from '../game/commentary'
 export default function MatchScreen({
   levelName, thinking, say, board, lastMove, candidates, ownership,
   liveOwnership, highlights, onTap, captures, evaluating, kataStatus,
-  onThink, onLook, confirm, setConfirm, onPass, onResign,
+  onThink, onLook, confirm, setConfirm, onPass, onResign, canUndo, onUndo,
 }: {
   levelName: string
   thinking: boolean
@@ -27,6 +27,8 @@ export default function MatchScreen({
   setConfirm: (confirm: 'pass' | 'resign' | null) => void
   onPass: () => void
   onResign: () => void
+  canUndo: boolean
+  onUndo: () => void
 }) {
   return (
     <div className="match-screen">
@@ -77,6 +79,7 @@ export default function MatchScreen({
       </div>
     )}
     <div className="smallbtns">
+      <button onClick={onUndo} disabled={!canUndo} aria-label="1手戻る" title="1手戻る"><span>↩</span>1手戻る</button>
       <button onClick={() => !thinking && setConfirm('pass')} aria-label="パス" title="パス"><span>⤼</span>パス</button>
       <button onClick={() => setConfirm('resign')} aria-label="投了" title="投了"><span>⚑</span>投了</button>
     </div>

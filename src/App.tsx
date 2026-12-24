@@ -391,6 +391,27 @@ export default function App() {
     else cpuTurn(next)
   }
 
+  // 「1手戻る」: 直前のCPUの手と自分の手を戻して、自分の手番に戻る
+  const canUndo = !thinking && game.history.length >= 2
+  const undo = () => {
+    if (!canUndo) return
+    const hist = game.history
+    // 自分の手番（最後が白）なら2手、そうでなければ1手だけ戻す
+    const remove = hist[hist.length - 1].color === 2 ? 2 : 1
+    const newHistory = hist.slice(0, hist.length - remove)
+    const next = replayGame(newHistory, game.scoreHist.slice(0, newHistory.length + 1))
+    if (!next) return
+    cpuSeq.current++
+    setGame(next)
+    clearAssist()
+    setLiveOwnership(null)
+    evalCache.current = null
+    setHighlights(null)
+    lastPhase.current = null
+    if (!newHistory.length) { clearSave(); setSaved(null) }
+    setSay('1手戻したよ。もう一度考えてみよう')
+  }
+
   const resign = () => {
     clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
@@ -529,6 +550,8 @@ export default function App() {
           setConfirm={setConfirm}
           onPass={pass}
           onResign={resign}
+          canUndo={canUndo}
+          onUndo={undo}
         />
       )}
 
