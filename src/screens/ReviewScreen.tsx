@@ -86,10 +86,16 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
   const costly = useMemo(() => costlyMoves(displayHist), [displayHist])
   const evaluatedCount = kataEvals.filter(Boolean).length
 
-  // KataGo評価が進んで分かれ目が変わったら、未操作の間だけ追随する
+  // 評価が進むたびに分かれ目へ追随すると局面が跳んで見えるため、
+  // 全局面の評価が終わった時点で一度だけ、未操作なら分かれ目へ移る
+  const settled = useRef(false)
   useEffect(() => {
-    if (!touched.current && turning > 0) setRevIdx(turning)
-  }, [turning])
+    if (settled.current || touched.current) return
+    if (evaluatedCount >= total + 1 && turning > 0) {
+      settled.current = true
+      setRevIdx(turning)
+    }
+  }, [evaluatedCount, total, turning])
 
   // 全局面をKataGo評価する（分かれ目の前後を優先して、説明が早く出るように）
   useEffect(() => {

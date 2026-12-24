@@ -272,103 +272,16 @@ body{background:var(--navy-900);display:flex;justify-content:center}
   .feedback-entry{top:74px;left:10px;padding:7px 11px;font-size:12.5px}
 }
 
-/* ---- 部室：放課後のロビー ---- */
-.phone--club{width:min(1200px,100vw);height:auto;min-height:100dvh;overflow:clip;background:#101728;box-shadow:none}
-.club-home{
-  --club-paper:#fff0d3;--club-gold:#f6d78e;--club-ink:#131d2e;
-  min-height:100dvh;padding:0 clamp(14px,3.5vw,44px) max(20px,env(safe-area-inset-bottom));
-  background-image:radial-gradient(#b2c4db27 1px,transparent 1px);
-  background-size:20px 20px
-}
-.club-home h1,.club-brand b,.club-play strong{font-family:"Zen Old Mincho","Yu Mincho",serif}
-.club-home button{font-size:14px;cursor:pointer}
-.club-home button:focus-visible{outline:2px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px #285e82}
-.club-header,.club-brand,.club-feedback{display:flex;align-items:center}
-.club-header{min-height:76px;justify-content:space-between;gap:12px}
-.club-brand{gap:10px;color:var(--club-gold)}
-.club-brand svg{width:42px;height:42px}
-.club-brand b{display:block;font-size:25px;line-height:1.08;letter-spacing:.12em}
-.club-brand span{display:block;margin-top:4px;font-size:12px;letter-spacing:.16em;font-weight:800}
-.club-feedback{gap:8px;min-height:44px;padding:0 12px;border:1px solid #a590638c;border-radius:6px;background:#182236;color:var(--club-paper);font-weight:700;white-space:nowrap}
-.club-feedback:hover{background:#263650}
-.club-feedback svg{width:18px;height:18px;flex:none}
-.club-scene{
-  position:relative;isolation:isolate;overflow:clip;display:flex;
-  flex-direction:column;align-items:flex-start;justify-content:space-between;gap:18px;
-  height:clamp(442px,60dvh,550px);padding:clamp(22px,3.7vw,50px);
-  border:1px solid #a98a56;border-radius:11px;background:#263046;
-  box-shadow:0 7px 0 #070c16,0 16px 36px #070c1660
-}
-.club-room-art,.club-room-art::after{position:absolute;inset:0;pointer-events:none}
-.club-room-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 51%}
-.club-room-art::after{
-  content:"";
-  background:linear-gradient(90deg,#111b30 0%,#131f34f0 22%,#172338bb 41%,#19243b21 72%),linear-gradient(0deg,#141d31bb,transparent 31%);
-  box-shadow:inset 0 0 0 5px #121b2b36
-}
-.club-room-tag,.club-intro,.club-dialogue,.club-scene-index{position:relative;z-index:1;justify-self:start;min-width:0}
-.club-room-tag{display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid #b89c67;border-radius:3px;color:var(--club-paper);background:#162036;font-size:14px;font-weight:800;white-space:nowrap}
-.club-room-tag span{width:7px;height:7px;flex:none;transform:rotate(45deg);background:var(--club-gold)}
-.club-intro{color:var(--club-paper);padding-bottom:27px}
-.club-intro h1{font-size:clamp(48px,7vw,96px);font-weight:900;letter-spacing:-.065em;line-height:1.06;text-shadow:0 3px 12px #141a29}
-.club-portrait{position:absolute;z-index:0;top:1%;bottom:0;left:42%;right:0;pointer-events:none}
-.club-portrait img{position:absolute;top:0;left:50%;height:170%;max-width:none;width:auto;transform:translateX(-50%);filter:drop-shadow(0 12px 17px #14172570)}
-.club-portrait-fallback{position:absolute;top:41%;right:12%;padding:10px;background:#172238;color:#fff;font-size:14px}
-.club-dialogue{
-  width:min(430px,53%);display:grid;grid-template-columns:minmax(0,1fr) auto;
-  grid-template-rows:auto 1fr;column-gap:12px;align-items:center;
-  padding:10px 12px 11px 15px;border:1px solid #e4c283;border-left:4px solid #d19b52;border-radius:4px;
-  background:#fff0d6;color:#212538;box-shadow:0 4px 4px 0 rgba(0,0,0,.25);
-  --figma-make-local-effect-type:DROP_SHADOW
-}
-.club-line{grid-column:1;grid-row:2;font-size:15px;font-weight:700;line-height:1.5}
-.club-talk{grid-column:2;grid-row:1 / 3;min-height:44px;min-width:62px;border:1px solid #65462c;border-radius:4px;background:#2b3447;color:#fff3da;font-weight:800}
-.club-talk:hover{background:#465373}
-.club-scene-index{position:absolute;right:16px;bottom:15px;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:3px;background:#141d31;color:#f2dbc0;font-size:12px;font-weight:800;letter-spacing:.12em}
-.club-scene-index span{width:16px;height:1px;background:#d6b878}
-.club-actions{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:14px;margin-top:19px}
-.club-play,.club-quest{display:flex;align-items:center;gap:14px;min-width:0;min-height:98px;border-radius:7px}
-.club-play{
-  position:relative;padding:12px 17px;text-align:left;border:1px solid #fbe7b5;
-  background:linear-gradient(165deg,#ffe7ad,#e8bc70);color:#20283a;
-  box-shadow:0 5px 0 #896039;transition:transform .12s,background-color .12s
-}
-.club-play:hover{background:#ffdda0}
-.club-play:active{transform:translateY(3px);box-shadow:0 2px 0 #896039}
-.club-play-icon,.club-quest-icon{display:grid;place-items:center;flex:none}
-.club-play-icon{width:54px;height:54px;border:1px solid #a4774c;border-radius:5px;background:#f6d996}
-.club-play-icon svg{width:45px;height:45px}
-.club-play-copy{display:grid;gap:2px}
-.club-play strong{font-size:clamp(24px,3vw,33px);font-weight:900;line-height:1.16}
-.club-play-copy > span{font-size:14px;font-weight:800;color:#493522}
-.club-play-arrow{margin-left:auto;font-size:28px;font-weight:800}
-.club-quest{padding:11px 14px;border:1px solid #807153;background:#1a263b;color:var(--club-paper);box-shadow:0 5px 0 #0a1222}
-.club-quest-icon{width:47px;height:47px;border:1px solid #9e8257;border-radius:5px;background:#23324c;color:var(--club-gold)}
-.club-quest-icon svg{width:30px;height:30px}
-.club-quest-label,.club-quest-reward{font-size:14px;line-height:1.35}
-.club-quest-label{font-weight:800;color:var(--club-gold)}
-.club-quest-reward{color:#dbe1ee}
-.club-quest-name{font-size:18px;font-weight:800}
-.club-quest-count{margin-left:auto;flex:none;padding:5px 8px;border:1px solid #807153;border-radius:4px;color:var(--club-gold);font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media (max-width:680px){
-  .club-header{min-height:64px}
-  .club-brand b{font-size:22px}
-  .club-brand svg{width:35px;height:35px}
-  .club-scene{height:clamp(414px,62dvh,560px);padding:17px;gap:13px;justify-content:flex-start}
-  .club-room-art img{object-position:center 57%}
-  .club-room-art::after{background:linear-gradient(108deg,#141f35f5,#172236b8 36%,#18223818 77%),linear-gradient(0deg,#141d31ad,transparent 29%)}
-  .club-intro{align-self:start}
-  .club-intro h1{font-size:clamp(39px,10.25vw,63px)}
-  .club-portrait{top:7%;left:38%;right:-14%}
-  .club-portrait img{height:146%;max-width:95%;object-fit:contain;object-position:top center}
-  .club-dialogue{width:min(100%,360px);margin-top:auto}
-  .club-scene-index{display:none}
-  .club-actions{grid-template-columns:1fr;gap:12px;margin-top:15px}
-  .club-play,.club-quest{min-height:78px}
-  .club-play-icon{height:46px;width:46px}
-  .club-play-icon svg{width:38px;height:38px}
-  .club-quest-icon{width:43px;height:43px}
-}
-@media (prefers-reduced-motion:reduce){
-  .club-play{transition:none}
-}
+/* ---- 盤位置の固定（2026-12-24） ----
+   コメントの行数で盤が上下しないよう、コメント領域の高さを固定する。
+   盤は少し下めに置き、コメントとは独立させる。 */
+.match-screen{display:flex;flex-direction:column}
+.cpucard{align-items:stretch;height:104px;flex:none}
+.cpucard .info{display:flex;flex-direction:column;justify-content:center}
+.cpucard .say{height:104px;overflow-y:auto;align-self:stretch}
+.boardwrap{flex:none;margin-top:auto}
+.review-head{align-items:stretch}
+.review-head .say{height:104px;overflow-y:auto}
+.review-status{flex-wrap:nowrap;height:30px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.review-status::-webkit-scrollbar{display:none}
+.review-chip{flex:none}
