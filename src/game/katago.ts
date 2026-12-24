@@ -159,28 +159,56 @@ export async function preloadKataGo(): Promise<boolean> {
 
 let sessionPromise: Promise<{ session: unknown; backend: string; loadMs: number }> | null = null
 
+// iOS Safari対策（2026-12-24、実機報告: 対局開始直後にタブが再読み込みされる）:
+// - デフォルトの onnxruntime-web は WebGPU(JSEP)用WASM約29MBを読み込み、
+//   iOSでは失敗してWASM版セッションを二重に作ろうとするためメモリを圧迫する。
+//   WASM専用バンドル（約15MB）だけを使い、WebGPUは試さない。
+// - スレッドは1本に固定し、メモリアリーナを切って保持メモリを減らす。
+// - 読み込み・評価の最中にタブが落ちて再読み込みされた形跡があれば、
+//   そのセッションではKataGoを使わず簡易CPUにフォールバックして対局を続ける
+//   （落ち続けループの防止）。
+const BUSY_KEY = 'katago-busy'
+let kataDisabled = false
+try {
+  if (sessionStorage.getItem(BUSY_KEY)) {
+    kataDisabled = true
+    kataStatus = 'error'
+    sessionStorage.removeItem(BUSY_KEY)
+  }
+} catch {
+  // sessionStorageが使えない環境では通常通り
+}
+
+function markBusy(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(BUSY_KEY, '1')
+    else sessionStorage.removeItem(BUSY_KEY)
+  } catch {
+    // 無視
+  }
+}
+
 async function loadSession() {
+  if (kataDisabled) throw new Error('KataGo disabled after tab reload')
   if (!sessionPromise) {
     setKataStatus('loading')
     sessionPromise = (async () => {
       const t0 = performance.now()
-      const ort = await import('onnxruntime-web')
-      let backend = 'wasm'
-      let session
-      try {
-        session = await ort.InferenceSession.create(MODEL_URL, {
-          executionProviders: ['webgpu'],
-        })
-        backend = 'webgpu'
-      } catch {
-        session = await ort.InferenceSession.create(MODEL_URL, {
-          executionProviders: ['wasm'],
-        })
-      }
+      markBusy(true)
+      const ort = await import('onnxruntime-web/wasm')
+      ort.env.wasm.numThreads = 1
+      const session = await ort.InferenceSession.create(MODEL_URL, {
+        executionProviders: ['wasm'],
+        graphOptimizationLevel: 'basic',
+        enableCpuMemArena: false,
+        enableMemPattern: false,
+      })
+      markBusy(false)
       setKataStatus('ready')
-      return { session, backend, loadMs: performance.now() - t0 }
+      return { session, backend: 'wasm', loadMs: performance.now() - t0 }
     })().catch((e) => {
       // 失敗時は次回再試行できるように戻す
+      markBusy(false)
       sessionPromise = null
       setKataStatus('error')
       throw e
@@ -189,31 +217,58 @@ async function loadSession() {
   return sessionPromise
 }
 
-export async function evaluate(
+// 評価を直列化する。同時実行（実況評価とCPU評価など）による
+// メモリのピークを避けるため。
+let evalQueue: Promise<unknown> = Promise.resolve()
+
+export function evaluate(
   board: BoardState,
   pla: Color,
   history: Move[],
   ko: Point | null,
 ): Promise<KataGoResult> {
-  const ort = await import('onnxruntime-web')
+  const run = evalQueue.then(() => evaluateOnce(board, pla, history, ko))
+  evalQueue = run.catch(() => undefined)
+  return run
+}
+
+async function evaluateOnce(
+  board: BoardState,
+  pla: Color,
+  history: Move[],
+  ko: Point | null,
+): Promise<KataGoResult> {
+  const ort = await import('onnxruntime-web/wasm')
   const { session, backend, loadMs } = (await loadSession()) as {
     session: Awaited<ReturnType<typeof ort.InferenceSession.create>>
     backend: string
     loadMs: number
   }
   const { bin, global } = encodeInputs(board, pla, history, ko)
+  const binTensor = new ort.Tensor('float32', bin, [1, 22, N, N])
+  const globalTensor = new ort.Tensor('float32', global, [1, 19])
   const t0 = performance.now()
-  const out = await session.run({
-    bin_inputs: new ort.Tensor('float32', bin, [1, 22, N, N]),
-    global_inputs: new ort.Tensor('float32', global, [1, 19]),
-  })
+  markBusy(true)
+  let out
+  try {
+    out = await session.run({
+      bin_inputs: binTensor,
+      global_inputs: globalTensor,
+    })
+  } finally {
+    markBusy(false)
+    binTensor.dispose()
+    globalTensor.dispose()
+  }
   const evalMs = performance.now() - t0
 
   const policy = out.policy_board.data as Float32Array
   const passLogit = (out.policy_pass.data as Float32Array)[0]
   const value = out.value_logits.data as Float32Array
   const score = out.score_raw.data as Float32Array
-  const ownership = out.ownership.data as Float32Array
+  // 出力テンソルは破棄するので、持ち帰る ownership はコピーする
+  const ownership = Float32Array.from(out.ownership.data as Float32Array)
+  for (const t of Object.values(out)) t.dispose()
 
   // 合法手だけに softmax
   const logits: { x: number; y: number; logit: number }[] = []
