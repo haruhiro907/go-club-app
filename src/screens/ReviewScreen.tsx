@@ -18,6 +18,7 @@ import {
   preloadKataGo,
   type KataGoStatus,
 } from '../game/katago'
+import type { StoneSkin } from '../game/unlocks'
 import {
   costlyMoves,
   explainMove,
@@ -41,6 +42,7 @@ interface Props {
   kataStatus: KataGoStatus
   onHome: () => void
   onRematch: () => void
+  skin: StoneSkin
 }
 
 const GRAPH_W = 398
@@ -57,7 +59,7 @@ const PAD_X = 16
 const PAD_TOP = 18
 const PAD_BOTTOM = 24
 
-export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, onRematch }: Props) {
+export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, onRematch, skin }: Props) {
   const total = history.length
   // KataGo未評価の局面用フォールバック形勢。
   // 簡易estimateは序盤に地を数えすぎて暴れるため、石数の差−コミで代用する。
@@ -431,6 +433,7 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
           showDead
           highlights={highlights}
           onTap={inStudy ? tapStudy : undefined}
+          skin={skin}
         />
         {previewBetter && explanation && (
           <div className="review-board-note">

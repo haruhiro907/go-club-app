@@ -13,6 +13,13 @@ import RecordsScreen from './screens/RecordsScreen'
 import { addRecord, loadRecords, type GameRecord } from './game/records'
 import { computeMissions, recordMissionEvent, type Mission } from './game/missions'
 import {
+  computeUnlocks,
+  nextUnlockText,
+  selectStoneSkin,
+  type StoneSkin,
+  type UnlockStatus,
+} from './game/unlocks'
+import {
   candidateChoose,
   cpuChoose,
   emptyBoard,
@@ -129,6 +136,22 @@ export default function App() {
   const [missions, setMissions] = useState<Mission[]>(() => computeMissions(loadRecords()).missions)
   const [missionPraise, setMissionPraise] = useState<string | null>(null)
   const praiseTimer = useRef<number | undefined>(undefined)
+  // 解放要素（石スキン）。初回計算で既に解放している分はお祝いを出さない
+  const [unlocks, setUnlocks] = useState<UnlockStatus[]>(() => computeUnlocks(loadRecords()).statuses)
+  const [skin, setSkin] = useState<StoneSkin>(() => computeUnlocks(loadRecords()).selected)
+  const [unlockPraise, setUnlockPraise] = useState<string | null>(null)
+  const unlockTimer = useRef<number | undefined>(undefined)
+  const refreshUnlocks = () => {
+    const { statuses, newlyUnlocked, selected } = computeUnlocks(loadRecords())
+    setUnlocks(statuses)
+    setSkin(selected)
+    if (newlyUnlocked.length) {
+      const names = newlyUnlocked.map((i) => `「${i.name}」`).join('と')
+      setUnlockPraise(`${names}が解放されたよ！設定から着せ替えできるよ`)
+      window.clearTimeout(unlockTimer.current)
+      unlockTimer.current = window.setTimeout(() => setUnlockPraise(null), 6000)
+    }
+  }
   const refreshMissions = () => {
     const { missions: next, newlyDone } = computeMissions(loadRecords())
     setMissions(next)
@@ -138,6 +161,7 @@ export default function App() {
       window.clearTimeout(praiseTimer.current)
       praiseTimer.current = window.setTimeout(() => setMissionPraise(null), 5000)
     }
+    refreshUnlocks()
   }
   // 振り返りの戻り先（終局画面からか、棋譜一覧からか）と再マウント用キー
   const [reviewFrom, setReviewFrom] = useState<'end' | 'records'>('end')
@@ -163,7 +187,7 @@ export default function App() {
     return promise
   }
 
-  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(praiseTimer.current) }, [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(praiseTimer.current); window.clearTimeout(unlockTimer.current) }, [])
 
   // KataGoの読み込み状態を購読し、モード選択・対局画面で先読みする
   useEffect(() => subscribeKataGoStatus(setKataStatus), [])
@@ -637,6 +661,7 @@ export default function App() {
           onResume={resumeMatch}
           onRecords={() => { setRecordCount(loadRecords().length); setScreen('records') }}
           recordCount={recordCount}
+          rewardText={nextUnlockText(unlocks)}
         />
       )}
 
@@ -672,6 +697,7 @@ export default function App() {
           onResign={resign}
           canUndo={canUndo}
           onUndo={undo}
+          skin={skin}
         />
       )}
 
@@ -700,6 +726,7 @@ export default function App() {
           kataStatus={kataStatus}
           onHome={() => setScreen(reviewFrom === 'records' ? 'records' : 'home')}
           onRematch={startMatch}
+          skin={skin}
         />
       )}
 
@@ -708,13 +735,23 @@ export default function App() {
           speed={cpuSpeed}
           onChange={(v) => { setCpuSpeed(v); saveCpuSpeed(v) }}
           onClose={() => setSettingsOpen(false)}
+          skin={skin}
+          unlocks={unlocks}
+          onSkinChange={(v) => { selectStoneSkin(v); setSkin(v) }}
         />
       )}
       {feedbackOpen && (
         <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
       )}
 
-      {missionPraise && (
+      {unlockPraise && (
+        <div className="mission-praise" role="status" aria-live="polite">
+          <span className="mission-praise-star" aria-hidden="true">✦</span>
+          <div><b>新しい石スキン解放！</b><span>{unlockPraise}</span></div>
+        </div>
+      )}
+
+      {missionPraise && !unlockPraise && (
         <div className="mission-praise" role="status" aria-live="polite">
           <span className="mission-praise-star" aria-hidden="true">✦</span>
           <div><b>部活ミッション達成！</b><span>{missionPraise}</span></div>

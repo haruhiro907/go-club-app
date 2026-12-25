@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { StoneSkin } from '../game/unlocks'
 import {
   N,
   groupIsAlive,
@@ -63,13 +64,15 @@ interface Props {
   // 複数同時に出せる（自分の危ない石＋相手の取れる石など）
   highlights?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' }[] | null
   onTap?: (x: number, y: number) => void
+  // 解放要素の石スキン（未指定は定番）
+  skin?: StoneSkin
 }
 
 const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights, onTap, skin = 'classic' }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -143,7 +146,13 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
           PAD + x * STEP - 5, PAD + y * STEP - 6, 2,
           PAD + x * STEP, PAD + y * STEP, STEP * 0.48,
         )
-        if (c === 1) { g.addColorStop(0, '#666'); g.addColorStop(1, '#111') }
+        if (skin === 'mint') {
+          if (c === 1) { g.addColorStop(0, '#2fae8f'); g.addColorStop(1, '#0d5c4a') }
+          else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#bfe9dc') }
+        } else if (skin === 'gold') {
+          if (c === 1) { g.addColorStop(0, '#8a6a2f'); g.addColorStop(1, '#3a2a08') }
+          else { g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#e3b954') }
+        } else if (c === 1) { g.addColorStop(0, '#666'); g.addColorStop(1, '#111') }
         else { g.addColorStop(0, '#fff'); g.addColorStop(1, '#cfcfcf') }
         ctx.save()
         ctx.shadowColor = 'rgba(0,0,0,.35)'
@@ -154,6 +163,14 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
         ctx.arc(PAD + x * STEP, PAD + y * STEP, STEP * 0.46, 0, 7)
         ctx.fill()
         ctx.restore()
+        if (skin !== 'classic') {
+          // 解放スキンのきらめき（左上の小さな星）
+          ctx.fillStyle = skin === 'gold' ? 'rgba(255,240,180,.95)' : 'rgba(220,255,245,.9)'
+          ctx.font = 'bold 11px sans-serif'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText('✦', PAD + x * STEP - STEP * 0.18, PAD + y * STEP - STEP * 0.2)
+        }
       }
     }
     if (lastMove) {
@@ -376,7 +393,7 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
       raf = requestAnimationFrame(loop)
     }
     return () => cancelAnimationFrame(raf)
-  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights])
+  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights, skin])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return

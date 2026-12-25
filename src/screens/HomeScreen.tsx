@@ -31,7 +31,7 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount, rewardText }: {
   line: number
   onTalk: () => void
   onPlay: () => void
@@ -42,6 +42,7 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
   onResume: () => void
   onRecords: () => void
   recordCount: number
+  rewardText: string
 }) {
   const daily = missions.filter((m) => m.period === 'daily')
   const weekly = missions.filter((m) => m.period === 'weekly')
@@ -109,7 +110,7 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
             </div>
             <div>
               <p className="club-quest-label">部活ミッション</p>
-              <p className="club-quest-reward">達成したら褒めてあげるね</p>
+              <p className="club-quest-reward">{rewardText}</p>
             </div>
             <span className="club-quest-count" aria-label={`${missions.length}件中${doneCount}件達成`}>{doneCount} / {missions.length}</span>
           </div>

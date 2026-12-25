@@ -2,11 +2,12 @@ import Board, { type CandidateMark } from '../components/Board'
 import type { BoardState, Point } from '../game/go'
 import type { KataGoStatus } from '../game/katago'
 import type { Highlight } from '../game/commentary'
+import type { StoneSkin } from '../game/unlocks'
 
 export default function MatchScreen({
   levelName, thinking, say, board, lastMove, candidates, ownership,
   liveOwnership, highlights, onTap, captures, evaluating, kataStatus,
-  onThink, onLook, confirm, setConfirm, onPass, onResign, canUndo, onUndo,
+  onThink, onLook, confirm, setConfirm, onPass, onResign, canUndo, onUndo, skin,
 }: {
   levelName: string
   thinking: boolean
@@ -29,6 +30,7 @@ export default function MatchScreen({
   onResign: () => void
   canUndo: boolean
   onUndo: () => void
+  skin: StoneSkin
 }) {
   return (
     <div className="match-screen">
@@ -48,7 +50,7 @@ export default function MatchScreen({
     <div className="boardwrap">
       <Board board={board} lastMove={lastMove} candidates={candidates}
         ownership={ownership} atariOwnership={liveOwnership}
-        showAtari showDead={!!ownership} highlights={highlights} onTap={onTap} />
+        showAtari showDead={!!ownership} highlights={highlights} onTap={onTap} skin={skin} />
     </div>
     <div className="score">
       ● 黒の取石 {captures[1]}　・　○ 白の取石 {captures[2]}

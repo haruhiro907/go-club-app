@@ -10,3 +10,11 @@
 .settings-speeds button.on{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700);border-color:var(--gold-300)}
 .settings-speeds button.on span{color:var(--navy-700)}
 .settings-speeds button:active{transform:scale(.98)}
+.settings-speeds button.locked{opacity:.55;cursor:not-allowed}
+.settings-speeds button:disabled:active{transform:none}
+.skin-dot{display:inline-block;width:16px;height:16px;margin-right:8px;border-radius:50%;vertical-align:-3px;border:1px solid rgba(255,255,255,.5)}
+.skin-dot--classic{background:radial-gradient(circle at 35% 30%,#888,#111 70%)}
+.skin-dot--mint{background:radial-gradient(circle at 35% 30%,#7fe3c8,#0d5c4a 72%)}
+.skin-dot--gold{background:radial-gradient(circle at 35% 30%,#fff3c4,#c9962e 72%)}
+.settings-speeds button strong{flex:none;white-space:nowrap}
+.settings-speeds button span{text-align:right}

@@ -1,3 +1,5 @@
+import type { StoneSkin, UnlockStatus } from '../game/unlocks'
+
 export type CpuSpeed = 'fast' | 'normal' | 'slow'
 
 export const CPU_SPEEDS: { id: CpuSpeed; label: string; waitMs: number; note: string }[] = [
@@ -28,10 +30,13 @@ interface Props {
   speed: CpuSpeed
   onChange: (speed: CpuSpeed) => void
   onClose: () => void
+  skin: StoneSkin
+  unlocks: UnlockStatus[]
+  onSkinChange: (skin: StoneSkin) => void
 }
 
-/** 設定モーダル。今はCPUの速さだけ。 */
-export default function Settings({ speed, onChange, onClose }: Props) {
+/** 設定モーダル。CPUの速さと、解放要素の石スキン切り替え。 */
+export default function Settings({ speed, onChange, onClose, skin, unlocks, onSkinChange }: Props) {
   return (
     <div className="feedback-overlay" role="dialog" aria-modal="true" aria-label="設定" onClick={onClose}>
       <div className="feedback-box" onClick={(e) => e.stopPropagation()}>
@@ -56,6 +61,23 @@ export default function Settings({ speed, onChange, onClose }: Props) {
           ))}
         </div>
         <p className="feedback-note">選んだ速さは次回も保持されるよ</p>
+        <p className="feedback-label">石スキン（解放要素）</p>
+        <div className="settings-speeds" role="radiogroup" aria-label="石スキン">
+          {unlocks.map(({ item, unlocked, current, target }) => (
+            <button
+              key={item.id}
+              role="radio"
+              aria-checked={skin === item.id}
+              disabled={!unlocked}
+              className={`${skin === item.id ? 'on' : ''}${unlocked ? '' : ' locked'}`}
+              onClick={() => onSkinChange(item.id)}
+            >
+              <strong><span className={`skin-dot skin-dot--${item.id}`} aria-hidden="true" />{item.name}</strong>
+              <span>{unlocked ? item.note : `🔒 ${item.condition}（${current}/${target}）`}</span>
+            </button>
+          ))}
+        </div>
+        <p className="feedback-note">対局と振り返りの石の見た目が変わるよ</p>
         <p className="feedback-note">
           開発の参考に、対局の開始・終了や振り返りの表示などを
           個人を特定しない形で数えています。
