@@ -15,31 +15,72 @@ import {
   type Point,
 } from './go'
 
+export interface TurningPoint {
+  idx: number // 手数（history の何手目まで進んだ局面か）。0 は分かれ目なし
+  kind: 'gain' | 'loss' | 'swing' // 得した分かれ目／損した分かれ目／大きく動いた手
+  amount: number // 黒視点の変化量（目）
+}
+
 /**
- * 分かれ目 = 黒（プレイヤー）が一番大きく損した手。
- * 黒の損が小さい対局では、一番大きく形勢が動いた手を分かれ目にする。
- * 戻り値は手数（history の何手目まで進んだ局面か）。0 は分かれ目なし。
+ * 分かれ目は、損した手よりも得した手を優先して挙げる（2026-12-25方針）。
+ * 勝ったときはもちろん、負けたときも「良かった手」をまず褒めて、
+ * 損した手だけを責める振り返りにしないため。
+ * 優先順: 黒自身の手で大きく得した場面 > 白の手で黒が大きく得した場面
+ *         > 黒が大きく損した場面 > 一番大きく形勢が動いた手
  */
-export function turningPointOf(scoreHist: number[]): number {
-  // 黒の手（奇数手目）で損した場面を優先する（「どこに打てばよかったか」に直結するため）
-  let tp = 0
+export function turningPointInfo(scoreHist: number[]): TurningPoint {
+  let gainTp = 0
+  let bestGain = 0
+  let oppGainTp = 0
+  let bestOppGain = 0
+  let lossTp = 0
   let worstLoss = 0
   let bigSwing = 0
   let swingTp = 0
+  let swingDelta = 0
   for (let i = 1; i < scoreHist.length; i++) {
     const delta = scoreHist[i] - scoreHist[i - 1] // 黒視点の変化
-    if (i % 2 === 1 && -delta > worstLoss) {
-      worstLoss = -delta
-      tp = i
+    if (i % 2 === 1) {
+      // 黒（プレイヤー）の手
+      if (delta > bestGain) { bestGain = delta; gainTp = i }
+      if (-delta > worstLoss) { worstLoss = -delta; lossTp = i }
+    } else if (delta > bestOppGain) {
+      bestOppGain = delta
+      oppGainTp = i
     }
     if (Math.abs(delta) > bigSwing) {
       bigSwing = Math.abs(delta)
       swingTp = i
+      swingDelta = delta
     }
   }
-  if (worstLoss >= 1.5) return tp
-  // はっきりした分かれ目がなければ 0（無理に赤い点を付けない）
-  return bigSwing >= 2.5 ? swingTp : 0
+  if (bestGain >= 1.5) return { idx: gainTp, kind: 'gain', amount: bestGain }
+  if (bestOppGain >= 2.5) return { idx: oppGainTp, kind: 'gain', amount: bestOppGain }
+  if (worstLoss >= 1.5) return { idx: lossTp, kind: 'loss', amount: -worstLoss }
+  // はっきりした分かれ目がなければ 0（無理に点を付けない）
+  return bigSwing >= 2.5
+    ? { idx: swingTp, kind: swingDelta > 0 ? 'gain' : 'swing', amount: swingDelta }
+    : { idx: 0, kind: 'swing', amount: 0 }
+}
+
+export function turningPointOf(scoreHist: number[]): number {
+  return turningPointInfo(scoreHist).idx
+}
+
+export interface GoodMove {
+  idx: number // 手数（その手を打った後の局面）
+  gain: number // 黒が得した目数（正）
+}
+
+/** 黒が大きく得した手を大きい順に返す（「良かった手」リスト用） */
+export function goodMoves(scoreHist: number[], count = 3): GoodMove[] {
+  const list: GoodMove[] = []
+  for (let i = 1; i < scoreHist.length; i += 2) {
+    // 黒の手（奇数手目）だけを対象にする
+    const gain = scoreHist[i] - scoreHist[i - 1]
+    if (gain >= 1.5) list.push({ idx: i, gain })
+  }
+  return list.sort((a, b) => b.gain - a.gain).slice(0, count)
 }
 
 export interface CostlyMove {
@@ -207,6 +248,16 @@ export function explainMove(args: {
   const inCandidates = candidates.some((c) => c.x === move.x && c.y === move.y)
 
   if (isTop || loss < 0.8) {
+    // 黒の手で大きく得したら、しっかり褒める
+    if (color === 1 && loss <= -1.5) {
+      return {
+        headline: `すごい！${actualPlace}で形勢がぐっと良くなったよ！`,
+        detail: `この手で約${(-loss).toFixed(1)}目得したね。${reasonForMove(boardBefore, move, color, ownershipBlack)}だったんだ`,
+        better: null,
+        loss,
+        good: true,
+      }
+    }
     return {
       headline:
         color === 1
@@ -222,12 +273,19 @@ export function explainMove(args: {
   }
 
   if (better && loss >= 2) {
+    // 白の手で黒が大きく得したら、責めるのではなく得した場面として言う
+    if (color === 2) {
+      return {
+        headline: `白の${actualPlace}で、黒がぐっと有利になったよ！`,
+        detail: `この手で約${loss.toFixed(1)}目、黒が得したね。チャンスを活かせた場面だよ`,
+        better: null,
+        loss,
+        good: true,
+      }
+    }
     return {
-      headline:
-        color === 1
-          ? `ここは${actualPlace}じゃなくて、${placeName([better])}に打てばよかったよ`
-          : `白は${actualPlace}じゃなくて、${placeName([better])}がよかったね`,
-      detail: `${placeName([better])}は${reasonForMove(boardBefore, better, color, ownershipBlack)}だったんだ。この手で約${loss.toFixed(1)}目損しちゃったね`,
+      headline: `ここは${actualPlace}じゃなくて、${placeName([better])}に打てばよかったよ`,
+      detail: `${placeName([better])}は${reasonForMove(boardBefore, better, color, ownershipBlack)}だったんだ。約${loss.toFixed(1)}目差がついたね。次に活かそう！`,
       better,
       loss,
       good: false,

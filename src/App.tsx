@@ -23,6 +23,7 @@ import {
 import {
   chooseCpuMove,
   evaluate,
+  evaluateCandidates,
   getKataGoStatus,
   preloadKataGo,
   scoreFromOwnership,
@@ -30,10 +31,9 @@ import {
   type KataGoStatus,
 } from './game/katago'
 import {
-  classifyAssist,
-  describeAssist,
   describeCandidate,
   makeCommentary,
+  placeName,
   type Highlight,
   type Phase,
 } from './game/commentary'
@@ -285,8 +285,17 @@ export default function App() {
     const note = judgedByKata ? '（KataGo判定）' : ''
     setResult(
       diff >= 0
-        ? { title: `黒の${abs}目勝ち！`, text: `やったね！いい対局だったよ${note}` }
-        : { title: `白の${abs}目勝ち`, text: `惜しかったね。振り返りで分かれ目を見よう${note}` },
+        ? {
+            title: `黒の${abs}目勝ち！`,
+            text:
+              diff >= 10
+                ? `すごい！完勝だね！本当によく打ったよ。振り返りで、得した分かれ目を見てみよう${note}`
+                : `やったね！おめでとう！いい対局だったよ。振り返りで、得した分かれ目を見てみよう${note}`,
+          }
+        : {
+            title: `白の${abs}目勝ち`,
+            text: `惜しかったね。でも良かった手もたくさんあったよ。振り返りで見てみよう${note}`,
+          },
     )
     setScreen('end')
   }
@@ -440,20 +449,20 @@ export default function App() {
     window.clearTimeout(timer.current)
     cpuSeq.current++
     setThinking(false)
-    setResult({ title: '投了', text: 'おつかれさま。振り返りで次に活かそう！' })
+    setResult({ title: '投了', text: 'おつかれさま。良かった手も振り返って、次に活かそう！' })
     setScreen('end')
   }
 
-  // 「候補手」: ニューラルネット1回分の policy 確率で判定する（2026-12-25方針）。
-  // 1位がずば抜けていれば急所として1手、同率くらいならランクなしの二択、
-  // どれも似ていれば候補を出さず自分で考えさせる。ランダム性は入れない。
+  // 「候補手」ボタン: 押したときは従来どおり、1手先読みで順位付けした
+  // 金・銀・銅の候補手を表示する（2026-12-25方針）。
+  // 自動実況のほうは急所だけ／二択／候補なしの判定のまま。
   // 危ない石・取れる石のマークは常時表示のまま。
   const think = async () => {
     if (thinking || evaluating) return
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
-      setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
+      setCandidates(c ? [{ ...c, style: 'rank' }] : [])
       setSay(
         c
           ? `${describeCandidate(game.board, c, liveOwnership)}（簡易評価）`
@@ -464,22 +473,21 @@ export default function App() {
     const histLen = game.history.length
     setEvaluating(true)
     try {
-      const r = await evaluateBlack(game)
+      const { base, candidates: ranked } = await evaluateCandidates(
+        game.board,
+        1,
+        game.history,
+        game.ko,
+      )
       if (histLen !== game.history.length) return
-      setLiveOwnership(r.ownership)
-      if (r.passProb > 0.35) {
+      setLiveOwnership(base.ownership)
+      if (base.passProb > 0.35) {
         setCandidates([])
         setHighlights(null)
         setSay('もう大きなところはなさそう。パスで終局してもいいよ')
         return
       }
-      const hint = classifyAssist(r.candidates)
-      setCandidates(
-        hint.points.map((pt) => ({
-          ...pt,
-          style: hint.kind === 'kyusho' ? ('kyusho' as const) : ('choice' as const),
-        })),
-      )
+      setCandidates(ranked.map((c) => ({ ...c, style: 'rank' as const })))
       // 候補手リングと重なるので focus ハイライトは出さない。
       // 危ない石・取れる石の指し示し（danger/chance）は残す。
       setHighlights((prev) => {
@@ -487,13 +495,13 @@ export default function App() {
         return kept.length ? kept : null
       })
       setSay(
-        r.candidates.length
-          ? describeAssist(game.board, hint, r.ownership)
+        ranked.length
+          ? `候補手だよ。金色の1位は${placeName([ranked[0]])}だね`
           : '打てるところがないみたい',
       )
     } catch {
       const c = candidateChoose(game.board, game.ko)
-      setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
+      setCandidates(c ? [{ ...c, style: 'rank' }] : [])
       setSay(
         c
           ? `${describeCandidate(game.board, c, liveOwnership)}（簡易評価）`

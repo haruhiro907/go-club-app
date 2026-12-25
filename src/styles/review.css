@@ -54,3 +54,9 @@
 .review-status::-webkit-scrollbar{display:none}
 .review-chip{flex:none}
 
+.review-chip.turning.gain{color:#ffe9a8;border-color:rgba(227,185,84,.85);background:rgba(227,185,84,.16)}
+.explain-badge.gain{color:#3a2a08;background:#e3b954}
+.good-chip{padding:5px 12px;border-radius:999px;border:1px solid rgba(227,185,84,.7);background:rgba(227,185,84,.14);color:#ffe9a8;font-weight:800;font-size:12.5px;cursor:pointer}
+.good-chip.on{background:rgba(227,185,84,.9);color:#3a2a08}
+.good-chip:active{transform:scale(.95)}
+.review-nav .review-nav-turning.gain{color:#ffe9a8;border-color:rgba(227,185,84,.75);background:rgba(227,185,84,.14)}

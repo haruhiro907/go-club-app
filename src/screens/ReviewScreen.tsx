@@ -21,8 +21,10 @@ import {
 import {
   costlyMoves,
   explainMove,
+  goodMoves,
   reasonForMove,
   simpleOwnership,
+  turningPointInfo,
   turningPointOf,
 } from '../game/review'
 
@@ -83,7 +85,12 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
     () => fallbackHist.map((v, i) => kataEvals[i]?.scoreBlack ?? v),
     [fallbackHist, kataEvals],
   )
-  const turning = useMemo(() => turningPointOf(displayHist), [displayHist])
+  const turningInfo = useMemo(() => turningPointInfo(displayHist), [displayHist])
+  const turning = turningInfo.idx
+  // 得した分かれ目は褒める表示（金色）に、損した分かれ目は従来の赤にする
+  const turningGain = turningInfo.kind === 'gain'
+  const turningLabel = turningGain ? '得した分かれ目' : '分かれ目'
+  const good = useMemo(() => goodMoves(displayHist), [displayHist])
   const costly = useMemo(() => costlyMoves(displayHist), [displayHist])
   const evaluatedCount = kataEvals.filter(Boolean).length
 
@@ -346,11 +353,13 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
     if (revIdx === 0) return '対局の初めだよ。グラフをタッチすると、その局面に飛べるよ'
     if (explanation) {
       return revIdx === turning && turning > 0
-        ? `ここが分かれ目だったよ。${explanation.headline}`
+        ? turningGain
+          ? `ここが得した分かれ目だよ！${explanation.headline}`
+          : `ここが分かれ目だったよ。${explanation.headline}`
         : explanation.headline
     }
     return '振り返ろう'
-  }, [inStudy, studyMsg, studyEval, study, studyMoves, showCandidates, candidateList, previewBetter, explanation, sideToMove, board, displayOwnership, revIdx, turning])
+  }, [inStudy, studyMsg, studyEval, study, studyMoves, showCandidates, candidateList, previewBetter, explanation, sideToMove, board, displayOwnership, revIdx, turning, turningGain])
 
   // ---- グラフ ----
   const maxAbs = Math.max(10, ...displayHist.map(Math.abs))
@@ -404,7 +413,7 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
         </span>
         <span className="review-chip dim">！取られそう　◎取れる　✕死に石</span>
         {!inStudy && revIdx === turning && turning > 0 && (
-          <span className="review-chip turning">● 分かれ目</span>
+          <span className={`review-chip turning${turningGain ? ' gain' : ''}`}>● {turningLabel}</span>
         )}
         {kataStatus === 'ready' && evaluatedCount <= total && (
           <span className="review-chip dim">形勢を計算中… {evaluatedCount}/{total + 1}</span>
@@ -443,7 +452,7 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
             {'pass' in explanation.move
               ? 'パス'
               : ` ${placeName([explanation.move])}`}
-            {revIdx === turning && turning > 0 && <span className="explain-badge">分かれ目</span>}
+            {revIdx === turning && turning > 0 && <span className={`explain-badge${turningGain ? ' gain' : ''}`}>{turningLabel}</span>}
           </div>
           <p className="explain-headline">{explanation.headline}</p>
           <p className="explain-detail">{explanation.detail}</p>
@@ -488,15 +497,15 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
           {turning > 0 && (
             <g>
               <circle cx={gx(turning)} cy={gy(displayHist[turning])} r="11"
-                fill="rgba(229,72,77,.25)" className="turning-pulse" />
+                fill={turningGain ? 'rgba(227,185,84,.3)' : 'rgba(229,72,77,.25)'} className="turning-pulse" />
               <circle cx={gx(turning)} cy={gy(displayHist[turning])} r="6"
-                fill="#e5484d" stroke="#fff" strokeWidth="2" />
+                fill={turningGain ? '#e3b954' : '#e5484d'} stroke="#fff" strokeWidth="2" />
               <text
                 x={Math.min(Math.max(gx(turning), 34), GRAPH_W - 34)}
                 y={gy(displayHist[turning]) > GRAPH_H / 2 ? gy(displayHist[turning]) - 14 : gy(displayHist[turning]) + 22}
-                textAnchor="middle" fill="#ff9a9e" fontSize="12" fontWeight="bold"
+                textAnchor="middle" fill={turningGain ? '#ffd94d' : '#ff9a9e'} fontSize="12" fontWeight="bold"
               >
-                分かれ目
+                {turningLabel}
               </text>
             </g>
           )}
@@ -509,6 +518,22 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
             fill="rgba(207,216,234,.8)" fontSize="11">{total}手</text>
         </svg>
       </div>
+
+      {/* 良かった手（得した手）を先に挙げて褒める */}
+      {good.length > 0 && (
+        <div className="costly-row">
+          <span className="costly-label">良かった手</span>
+          {good.map((g) => (
+            <button
+              key={g.idx}
+              className={`good-chip${revIdx === g.idx ? ' on' : ''}`}
+              onClick={() => goTo(g.idx)}
+            >
+              {g.idx}手目 ＋{g.gain.toFixed(1)}目
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 気になる手 */}
       {costly.length > 0 && (
@@ -531,8 +556,8 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
         <button onClick={() => goTo(0)} aria-label="最初へ">⏮</button>
         <button onClick={() => goTo(revIdx - 1)} aria-label="1手戻る">◀</button>
         {turning > 0 && (
-          <button className="review-nav-turning" onClick={() => goTo(turning)}>
-            ● 分かれ目へ
+          <button className={`review-nav-turning${turningGain ? ' gain' : ''}`} onClick={() => goTo(turning)}>
+            ● {turningLabel}へ
           </button>
         )}
         <button onClick={() => goTo(revIdx + 1)} aria-label="1手進む">▶</button>
