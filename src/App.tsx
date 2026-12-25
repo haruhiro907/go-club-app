@@ -278,8 +278,9 @@ export default function App() {
     setThinking(true)
     const seq = ++cpuSeq.current
     void (async () => {
-      // 考えてる感のための最小待ち（評価と並行）
-      const wait = new Promise((res) => { timer.current = window.setTimeout(res, 450) })
+      // 考えてる感のための最小待ち（評価と並行）。
+      // 「CPUの着手をもう少しゆっくりに」という要望を受けて 450ms → 1100ms に延長。
+      const wait = new Promise((res) => { timer.current = window.setTimeout(res, 1100) })
       let pick: Point | null = null
       let decided = false
       if (getKataGoStatus() === 'ready') {
