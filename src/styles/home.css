@@ -166,7 +166,7 @@
 .club-talk:hover{background:#465373}
 .club-scene-index{position:absolute;right:16px;bottom:15px;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:3px;background:#141d31;color:#f2dbc0;font-size:12px;font-weight:800;letter-spacing:.12em}
 .club-scene-index span{width:16px;height:1px;background:#d6b878}
-.club-actions{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:14px;margin-top:19px}
+.club-actions{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-items:start;gap:14px;margin-top:19px}
 .club-play,.club-quest{display:flex;align-items:center;gap:14px;min-width:0;min-height:98px;border-radius:7px}
 .club-play{
   position:relative;padding:12px 17px;text-align:left;border:1px solid #fbe7b5;
@@ -182,7 +182,18 @@
 .club-play strong{font-size:clamp(24px,3vw,33px);font-weight:900;line-height:1.16}
 .club-play-copy > span{font-size:14px;font-weight:800;color:#493522}
 .club-play-arrow{margin-left:auto;font-size:28px;font-weight:800}
-.club-quest{padding:11px 14px;border:1px solid #807153;background:#1a263b;color:var(--club-paper);box-shadow:0 5px 0 #0a1222}
+.club-quest{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:11px 14px;border:1px solid #807153;background:#1a263b;color:var(--club-paper);box-shadow:0 5px 0 #0a1222}
+.club-quest-head{display:flex;align-items:center;gap:12px}
+.club-quest-group{display:grid;gap:4px}
+.club-quest-group-label{font-size:12px;font-weight:800;letter-spacing:.14em;color:#9fb4d8}
+.club-quest-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.club-quest-item{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid #3a4a6b;border-radius:5px;background:#141f33;font-size:14px;font-weight:700}
+.club-quest-item.is-done{border-color:#a98a56;background:#2a2a1e;color:var(--club-gold)}
+.club-quest-check{display:grid;place-items:center;flex:none;width:20px;height:20px;border:1.5px solid #807153;border-radius:50%;font-size:13px;font-weight:900;color:var(--club-gold)}
+.club-quest-item.is-done .club-quest-check{background:var(--club-gold);color:#20283a}
+.club-quest-item-name{flex:1;min-width:0}
+.club-quest-item-count{flex:none;font-variant-numeric:tabular-nums;color:#dbe1ee}
+.club-quest-item.is-done .club-quest-item-count{color:var(--club-gold)}
 .club-quest-icon{width:47px;height:47px;border:1px solid #9e8257;border-radius:5px;background:#23324c;color:var(--club-gold)}
 .club-quest-icon svg{width:30px;height:30px}
 .club-quest-label,.club-quest-reward{font-size:14px;line-height:1.35}

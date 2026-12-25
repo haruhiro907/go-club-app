@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Mission } from '../game/missions'
 
 export const LINES = [
   'おかえり！プリン食べたら、一局どう？',
@@ -30,18 +31,21 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, finished, resume, onResume, onRecords, recordCount }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount }: {
   line: number
   onTalk: () => void
   onPlay: () => void
   onFeedback: () => void
   onSettings: () => void
-  finished: boolean
+  missions: Mission[]
   resume: { moves: number; levelName: string } | null
   onResume: () => void
   onRecords: () => void
   recordCount: number
 }) {
+  const daily = missions.filter((m) => m.period === 'daily')
+  const weekly = missions.filter((m) => m.period === 'weekly')
+  const doneCount = missions.filter((m) => m.done).length
   const [portraitMissing, setPortraitMissing] = useState(false)
 
   return (
@@ -97,13 +101,35 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
           <span className="club-play-arrow" aria-hidden="true">→</span>
         </button>
         <section className="club-quest" aria-label="部活ミッション">
-          <div className="club-quest-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
-              {finished ? <path d="m8 16 5 5L24 10" strokeWidth="2" /> : <><path d="m16 5 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L16 5Z" strokeLinejoin="round" /><path d="M16 2v1m0 24v3" /></>}
-            </svg>
+          <div className="club-quest-head">
+            <div className="club-quest-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {doneCount === missions.length && missions.length > 0 ? <path d="m8 16 5 5L24 10" strokeWidth="2" /> : <><path d="m16 5 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L16 5Z" strokeLinejoin="round" /><path d="M16 2v1m0 24v3" /></>}
+              </svg>
+            </div>
+            <div>
+              <p className="club-quest-label">部活ミッション</p>
+              <p className="club-quest-reward">達成したら褒めてあげるね</p>
+            </div>
+            <span className="club-quest-count" aria-label={`${missions.length}件中${doneCount}件達成`}>{doneCount} / {missions.length}</span>
           </div>
-          <div><p className="club-quest-label">部活ミッション</p><p className="club-quest-name">一局打つ</p><p className="club-quest-reward">報酬：新しい表情</p></div>
-          <span className="club-quest-count" aria-label={finished ? '1局達成' : '0局、目標1局'}>{finished ? '1 / 1' : '0 / 1'}</span>
+          {([
+            ['今日', daily],
+            ['今週', weekly],
+          ] as const).map(([label, list]) => (
+            <div className="club-quest-group" key={label}>
+              <p className="club-quest-group-label">{label}</p>
+              <ul className="club-quest-list">
+                {list.map((m) => (
+                  <li key={m.id} className={m.done ? 'club-quest-item is-done' : 'club-quest-item'}>
+                    <span className="club-quest-check" aria-hidden="true">{m.done ? '✓' : ''}</span>
+                    <span className="club-quest-item-name">{m.name}</span>
+                    <span className="club-quest-item-count">{m.progress} / {m.target}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       </div>
       <button className="club-records" onClick={onRecords}>

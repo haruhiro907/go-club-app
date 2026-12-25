@@ -11,6 +11,7 @@ import EndScreen from './screens/EndScreen'
 import ReviewScreen from './screens/ReviewScreen'
 import RecordsScreen from './screens/RecordsScreen'
 import { addRecord, loadRecords, type GameRecord } from './game/records'
+import { computeMissions, recordMissionEvent, type Mission } from './game/missions'
 import {
   candidateChoose,
   cpuChoose,
@@ -124,6 +125,20 @@ export default function App() {
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [saved, setSaved] = useState<SavedGame | null>(loadSave)
   const [recordCount, setRecordCount] = useState(() => loadRecords().length)
+  // 部活ミッション。初回計算で既に達成している分は褒め表示を出さない
+  const [missions, setMissions] = useState<Mission[]>(() => computeMissions(loadRecords()).missions)
+  const [missionPraise, setMissionPraise] = useState<string | null>(null)
+  const praiseTimer = useRef<number | undefined>(undefined)
+  const refreshMissions = () => {
+    const { missions: next, newlyDone } = computeMissions(loadRecords())
+    setMissions(next)
+    if (newlyDone.length) {
+      const names = newlyDone.map((m) => `「${m.name}」`).join('と')
+      setMissionPraise(`${names}、すごいね！よく頑張ったね！`)
+      window.clearTimeout(praiseTimer.current)
+      praiseTimer.current = window.setTimeout(() => setMissionPraise(null), 5000)
+    }
+  }
   // 振り返りの戻り先（終局画面からか、棋譜一覧からか）と再マウント用キー
   const [reviewFrom, setReviewFrom] = useState<'end' | 'records'>('end')
   const [reviewKey, setReviewKey] = useState(0)
@@ -148,12 +163,18 @@ export default function App() {
     return promise
   }
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearTimeout(praiseTimer.current) }, [])
 
   // KataGoの読み込み状態を購読し、モード選択・対局画面で先読みする
   useEffect(() => subscribeKataGoStatus(setKataStatus), [])
   useEffect(() => {
     if (screen === 'mode' || screen === 'match') void preloadKataGo()
+  }, [screen])
+
+  // ホームに戻るたびにミッション進捗を再計算する（日付変更・棋譜削除に追随）
+  useEffect(() => {
+    if (screen === 'home') refreshMissions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen])
 
   // 対局中は棋譜を保存する。終局（両者パス）したら消す
@@ -302,6 +323,7 @@ export default function App() {
         scoreHist: g.scoreHist,
       })
       setRecordCount(loadRecords().length)
+      refreshMissions()
     }
     trackEvent('match_complete', {
       level,
@@ -482,6 +504,7 @@ export default function App() {
         scoreHist: game.scoreHist,
       })
       setRecordCount(loadRecords().length)
+      refreshMissions()
     }
     clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
@@ -499,6 +522,7 @@ export default function App() {
   const think = async () => {
     if (thinking || evaluating) return
     trackEvent('assist_candidates', { level })
+    recordMissionEvent('assist'); refreshMissions()
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
@@ -556,6 +580,7 @@ export default function App() {
   const look = async () => {
     if (thinking || evaluating) return
     trackEvent('assist_look', { level })
+    recordMissionEvent('assist'); refreshMissions()
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const e = estimate(game.board)
@@ -594,6 +619,7 @@ export default function App() {
     setReviewFrom('records')
     setReviewKey((k) => k + 1)
     trackEvent('review_view', { level: record.level, moves: record.history.length })
+    recordMissionEvent('review'); refreshMissions()
     setScreen('review')
   }
 
@@ -606,7 +632,7 @@ export default function App() {
           onPlay={() => setScreen('mode')}
           onFeedback={() => setFeedbackOpen(true)}
           onSettings={() => setSettingsOpen(true)}
-          finished={result.text !== ''}
+          missions={missions}
           resume={saved ? { moves: saved.history.length, levelName: LEVELS[saved.level] ?? '' } : null}
           onResume={resumeMatch}
           onRecords={() => { setRecordCount(loadRecords().length); setScreen('records') }}
@@ -652,7 +678,7 @@ export default function App() {
       {screen === 'end' && (
         <EndScreen
           result={result}
-          onReview={() => { trackEvent('review_view', { level, moves: game.history.length }); setReviewFrom('end'); setReviewKey((k) => k + 1); setScreen('review') }}
+          onReview={() => { trackEvent('review_view', { level, moves: game.history.length }); recordMissionEvent('review'); refreshMissions(); setReviewFrom('end'); setReviewKey((k) => k + 1); setScreen('review') }}
           onRematch={startMatch}
           onFeedback={() => setFeedbackOpen(true)}
           onHome={() => setScreen('home')}
@@ -686,6 +712,13 @@ export default function App() {
       )}
       {feedbackOpen && (
         <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
+      )}
+
+      {missionPraise && (
+        <div className="mission-praise" role="status" aria-live="polite">
+          <span className="mission-praise-star" aria-hidden="true">✦</span>
+          <div><b>部活ミッション達成！</b><span>{missionPraise}</span></div>
+        </div>
       )}
 
       {onboardingOpen && screen === 'home' && (

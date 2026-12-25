@@ -8,3 +8,10 @@
 .facewrap img{position:absolute;width:185%;left:-42.5%;top:-4%}
 .facewrap::after{content:"✦";position:absolute;right:4px;bottom:2px;color:var(--gold-400);font-size:16px;text-shadow:0 0 8px rgba(227,185,84,.9)}
 
+/* ミッション達成の褒め表示 */
+.mission-praise{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(92vw,430px);display:flex;align-items:center;gap:11px;padding:12px 16px;border:1.5px solid #a98a56;border-radius:10px;background:linear-gradient(165deg,#fff0d6,#f6d78e);color:#20283a;box-shadow:0 14px 34px rgba(5,10,24,.5);animation:mission-praise-in .35s ease-out}
+.mission-praise-star{flex:none;font-size:26px;color:#b8860b}
+.mission-praise b{display:block;font-size:15px}
+.mission-praise span{font-size:13.5px;font-weight:700}
+@keyframes mission-praise-in{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.mission-praise{animation:none}}
