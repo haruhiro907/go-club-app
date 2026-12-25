@@ -16,7 +16,6 @@ import { addRecord, loadRecords, type GameRecord } from './game/records'
 import { computeMissions, recordMissionEvent, type Mission } from './game/missions'
 import {
   computeUnlocks,
-  nextUnlockText,
   selectStoneSkin,
   type StoneSkin,
   type UnlockStatus,
@@ -134,6 +133,12 @@ export default function App() {
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [saved, setSaved] = useState<SavedGame | null>(loadSave)
   const [recordCount, setRecordCount] = useState(() => loadRecords().length)
+  const [winCount, setWinCount] = useState(() => loadRecords().filter((r) => r.result === 'win').length)
+  const refreshRecordCounts = () => {
+    const records = loadRecords()
+    setRecordCount(records.length)
+    setWinCount(records.filter((r) => r.result === 'win').length)
+  }
   const [storyProgress, setStoryProgress] = useState<StoryProgress>(loadStoryProgress)
   // 部活ミッション。初回計算で既に達成している分は褒め表示を出さない
   const [missions, setMissions] = useState<Mission[]>(() => computeMissions(loadRecords()).missions)
@@ -349,7 +354,7 @@ export default function App() {
         history: g.history,
         scoreHist: g.scoreHist,
       })
-      setRecordCount(loadRecords().length)
+      refreshRecordCounts()
       refreshMissions()
     }
     trackEvent('match_complete', {
@@ -530,7 +535,7 @@ export default function App() {
         history: game.history,
         scoreHist: game.scoreHist,
       })
-      setRecordCount(loadRecords().length)
+      refreshRecordCounts()
       refreshMissions()
     }
     clearSave(); setSaved(null)
@@ -662,9 +667,10 @@ export default function App() {
           missions={missions}
           resume={saved ? { moves: saved.history.length, levelName: LEVELS[saved.level] ?? '' } : null}
           onResume={resumeMatch}
-          onRecords={() => { setRecordCount(loadRecords().length); setScreen('records') }}
+          onRecords={() => { refreshRecordCounts(); setScreen('records') }}
           recordCount={recordCount}
-          rewardText={nextUnlockText(unlocks)}
+          winCount={winCount}
+          unlocks={unlocks}
           onStory={() => { setStoryProgress(loadStoryProgress()); setScreen('story') }}
           storyText={storyHomeText(storyProgress)}
         />
@@ -728,7 +734,7 @@ export default function App() {
 
       {screen === 'records' && (
         <RecordsScreen
-          onHome={() => { setRecordCount(loadRecords().length); setScreen('home') }}
+          onHome={() => { refreshRecordCounts(); setScreen('home') }}
           onOpen={openRecord}
         />
       )}

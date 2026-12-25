@@ -229,3 +229,58 @@
 .club-resume strong{font-size:19px}
 .club-resume span span{font-size:13px;opacity:.8}
 .club-resume + .club-actions{margin-top:14px}
+
+/* ---- ホーム再構成（2026-12-25、理想画像をもとに） ----
+   1画面に収める: 上部バー→吹き出し→キャラ＋左右札→ピル→解放バー→対局→タブ。
+   旧ロビー（.club-*）のCSSはミッションシートで一部再利用する。 */
+.phone--club{width:min(430px,100vw);height:min(932px,100dvh);overflow:hidden;background:var(--navy-700);box-shadow:0 0 60px rgba(0,0,0,.6)}
+.home2{position:relative;height:100%;overflow:hidden}
+.home2 .bubble{border:0;font:inherit;cursor:pointer}
+.home2 .charwrap{top:128px;bottom:296px}
+.home2 .char{margin:0 auto}
+.home2 .side{top:318px}
+.home2 .unlock{bottom:222px;border:1.5px solid rgba(201,164,92,.8);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.home2 .playimg{bottom:82px}
+.home2 .toast{bottom:404px;z-index:20}
+.home2-pills{position:absolute;left:16px;right:16px;bottom:296px;z-index:4;display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+.home2-pill{padding:8px 14px;border:1.5px solid rgba(201,164,92,.75);border-radius:14px;background:linear-gradient(180deg,rgba(22,35,63,.92),rgba(10,18,38,.92));color:#fff;text-align:left;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.home2-pill strong{display:block;font-size:14.5px;letter-spacing:.04em}
+.home2-pill span{display:block;margin-top:1px;font-size:11.5px;color:var(--text-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home2-pill.story{border-color:rgba(63,217,182,.75)}
+.home2-pill.story strong{color:#a9f0dc}
+.home2-pill:active{transform:scale(.98)}
+.home2-resume{position:absolute;left:16px;right:16px;bottom:356px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;border:1.5px solid var(--gold-300);border-radius:14px;background:linear-gradient(180deg,rgba(60,44,14,.94),rgba(30,24,10,.94));color:#fff;text-align:left;cursor:pointer;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+.home2-resume span:first-child{display:grid;gap:1px}
+.home2-resume strong{font-size:16px;color:var(--gold-text)}
+.home2-resume span span{font-size:12px;opacity:.85}
+.home2-sheet-backdrop{position:absolute;inset:0;z-index:50;display:flex;align-items:flex-end;background:rgba(4,8,20,.62)}
+.home2-sheet{width:100%;max-height:78%;overflow:auto;padding:18px 18px max(18px,env(safe-area-inset-bottom));border-top:1.5px solid var(--gold-line);border-radius:20px 20px 0 0;background:linear-gradient(180deg,#1a263b,#0d1526);color:var(--club-paper,#fff0d3);box-shadow:0 -14px 40px rgba(0,0,0,.5);display:grid;gap:12px}
+.home2-sheet-close{flex:none;width:36px;height:36px;border:1px solid #807153;border-radius:50%;background:#141f33;color:var(--club-paper,#fff0d3);cursor:pointer}
+@media (max-height:780px){
+  .home2 .charwrap{top:116px;bottom:262px}
+  .home2 .side{top:262px}
+  .home2-pills{bottom:262px}
+  .home2-resume{bottom:318px}
+  .home2 .unlock{bottom:192px}
+  .home2 .playimg{bottom:78px}
+  .home2 .toast{bottom:366px}
+}
+
+/* ホーム再構成の仕上げ: 静かなピル、フォーカス、モーション抑制 */
+.home2 button{touch-action:manipulation}
+.home2 button:focus-visible{outline:2px solid var(--gold-300);outline-offset:2px}
+.home2 .charwrap{border:0;background:none;padding:0;cursor:pointer}
+.home2-pill{border-radius:6px;border-width:1px;box-shadow:none;background:rgba(10,18,38,.82)}
+.home2-pill{border-left:3px solid var(--gold-line)}
+.home2-pill.story{border-left:3px solid #3fd9b6}
+.home2 .tabs{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.home2 .unlockface img{left:-64%;top:-8%}
+@media (prefers-reduced-motion:reduce){
+  .home2 .char,.home2 .spark{animation:none}
+  .home2 .tagicon,.home2 .playimg,.home2-pill{transition:none}
+}
+.home2 .char{width:auto}
+.home2 .tab img{width:auto;max-width:100%}
+.home2 img{height:auto}
+.home2 .char{height:100%}
+.home2 .tagicon span{white-space:nowrap}

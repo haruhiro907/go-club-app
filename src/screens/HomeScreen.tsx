@@ -1,37 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Mission } from '../game/missions'
+import type { UnlockStatus } from '../game/unlocks'
 
 export const LINES = [
+  '部室へようこそ！一局どう？',
   'おかえり！プリン食べたら、一局どう？',
   'どこに打つか迷ったら、私がヒントを出すよ。',
   '今日は小さい盤で打とう。私もそばで見てるね。',
   '負けても大丈夫。あとで一緒に振り返ろう！',
 ]
 
-function ClubMark({ board = false }: { board?: boolean }) {
+// 理想画像（2026-12-25共有）をもとに再構成したホーム。
+// 上部バー（対局数・勝利数・ミッション・改善ボックス・囲碁部ロゴ）、
+// 中央キャラ＋吹き出し、左右の札型アイコン、解放バー、大きな対局ボタン、下部タブ。
+// 級位・コインは実データがないため、記録から出せる対局数・勝利数に置き換えた。
+function TagEntry({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
   return (
-    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      {board ? (
-        <>
-          <rect x="4" y="4" width="40" height="40" rx="4" fill="#e9bf76" stroke="#39291c" strokeWidth="2" />
-          <path d="M14 9v30m10-30v30M34 9v30M9 14h30M9 24h30M9 34h30" stroke="#835528" />
-          <circle cx="14" cy="14" r="4.5" fill="#22293b" />
-          <circle cx="24" cy="24" r="4.5" fill="#fff5df" stroke="#956b3f" strokeWidth=".7" />
-          <circle cx="34" cy="34" r="4.5" fill="#22293b" />
-        </>
-      ) : (
-        <>
-          <path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M24 9v30M9 24h30" stroke="currentColor" strokeOpacity=".5" />
-          <circle cx="19" cy="20" r="7" fill="currentColor" />
-          <circle cx="29" cy="28" r="7" fill="#141c30" stroke="currentColor" strokeWidth="1.4" />
-        </>
-      )}
-    </svg>
+    <button type="button" className="tagicon" onClick={onClick}>
+      <img src={icon} alt="" width={192} height={247} />
+      <span>{label}</span>
+    </button>
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount, rewardText, onStory, storyText }: {
+function TabEntry({ icon, iconClass, label, current, onClick }: {
+  icon: string; iconClass: string; label: string; current?: boolean; onClick?: () => void
+}) {
+  return (
+    <button type="button" className={current ? 'tab on' : 'tab'} aria-current={current ? 'page' : undefined} onClick={onClick}>
+      <img className={iconClass} src={icon} alt="" width={320} height={172} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount, winCount, unlocks, onStory, storyText }: {
   line: number
   onTalk: () => void
   onPlay: () => void
@@ -42,107 +45,157 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
   onResume: () => void
   onRecords: () => void
   recordCount: number
-  rewardText: string
+  winCount: number
+  unlocks: UnlockStatus[]
   onStory: () => void
   storyText: string
 }) {
   const daily = missions.filter((m) => m.period === 'daily')
   const weekly = missions.filter((m) => m.period === 'weekly')
   const doneCount = missions.filter((m) => m.done).length
-  const [portraitMissing, setPortraitMissing] = useState(false)
+  const [missionsOpen, setMissionsOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
+
+  const showToast = (text: string) => {
+    setToast(text)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200)
+  }
+
+  // 解放バー: 次の未解放スキンまでの実進捗と連動
+  const nextUnlock = unlocks.find((s) => !s.unlocked)
+  const unlockPct = nextUnlock && nextUnlock.target > 0
+    ? Math.round((nextUnlock.current / nextUnlock.target) * 100)
+    : 100
+  const unlockUnit = nextUnlock?.item.id === 'gold' ? '勝' : '局'
 
   return (
-    <main className="club-home" aria-labelledby="club-heading">
-      <header className="club-header">
-        <div className="club-brand">
-          <ClubMark />
-          <div><b>囲碁部</b><span>GO CLUB</span></div>
+    <main className="home2" aria-label="囲碁部の部室">
+      <div className="bg" aria-hidden="true" />
+      <div className="shade" aria-hidden="true" />
+
+      <header className="topbar">
+        <div className="rankbadge" aria-label={`対局数 ${recordCount}局`}>
+          <span className="rankboard" aria-hidden="true"><i /></span>
+          <span className="ranktext"><b>{recordCount}局</b><small>対局数</small></span>
         </div>
-        <div className="club-header-actions">
-        <button className="club-settings" onClick={onSettings} aria-label="設定">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.5h3.4l.5 2.6 2.3 1 2.3-1.3 2.4 2.4-1.3 2.3 1 2.3 2.6.5v3.4l-2.6.5-1 2.3 1.3 2.3-2.4 2.4-2.3-1.3-2.3 1-.5 2.6h-3.4l-.5-2.6-2.3-1-2.3 1.3-2.4-2.4 1.3-2.3-1-2.3-2.6-.5v-3.4l2.6-.5 1-2.3L2.8 8.2l2.4-2.4 2.3 1.3 2.3-1Z" transform="scale(.92) translate(1 1)" /><circle cx="12" cy="12" r="3" /></svg>
-        </button>
-        <button className="club-feedback" onClick={onFeedback}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" strokeLinejoin="round" /><path d="M8 9h8m-8 3h5" /></svg>
-          改善ボックス
-        </button>
+        <div className="coinbar" aria-label={`勝利数 ${winCount}勝`}>
+          <span className="coin" aria-hidden="true">★</span>{winCount}勝
         </div>
+        <button type="button" className="topimg" onClick={() => setMissionsOpen(true)} aria-label="部活ミッション">
+          <img src="/icons/gift.png" alt="" width={111} height={114} />
+          {doneCount < missions.length && <span className="dot" aria-hidden="true" />}
+        </button>
+        <button type="button" className="topimg" onClick={onFeedback} aria-label="改善ボックス">
+          <img src="/icons/menu.png" alt="" width={111} height={113} />
+        </button>
+        <div className="clubname">囲碁部<small>— GO CLUB —</small></div>
       </header>
 
-      <section className="club-scene" aria-labelledby="club-heading">
-        <div className="club-room-art" aria-hidden="true"><img src="/clubroom-day.jpg" alt="" /></div>
-        <div className="club-room-tag"><span />放課後の部室</div>
-        <div className="club-portrait">
-          {portraitMissing ? (
-            <p className="club-portrait-fallback">立ち絵を表示できませんでした</p>
-          ) : (
-            <img src="/character.png" alt="プリンを手にしたミント色の髪の部員" onError={() => setPortraitMissing(true)} />
-          )}
-        </div>
-        <div className="club-intro">
-          <h1 id="club-heading">放課後、<br />一局どう？</h1>
-        </div>
-        <div className="club-dialogue">
-          <p className="club-line" aria-live="polite">{LINES[line]}</p>
-          <button className="club-talk" onClick={onTalk}>
-            話す <span aria-hidden="true">▸</span>
-          </button>
-        </div>
-        <div className="club-scene-index" aria-hidden="true">01 <span /> CLUBROOM</div>
-      </section>
+      <button type="button" className="bubble" onClick={onTalk} aria-live="polite">
+        {LINES[line]}
+      </button>
+
+      <button type="button" className="charwrap" onClick={onTalk} aria-label="話しかける">
+        <img className="char" src="/character.png" alt="プリンを手にしたミント色の髪の部員" width={463} height={1100} />
+        <span className="spark s1" aria-hidden="true">✦</span>
+        <span className="spark s2" aria-hidden="true">✦</span>
+      </button>
+
+      <nav className="side left" aria-label="左メニュー">
+        <TagEntry icon="/icons/tsumego.png" label="詰碁"
+          onClick={() => showToast('詰碁は準備中だよ。まずはストーリーで練習しよう！')} />
+        <TagEntry icon="/icons/record.png" label={recordCount > 0 ? `記録 ${recordCount}` : '記録'} onClick={onRecords} />
+      </nav>
+      <nav className="side right" aria-label="右メニュー">
+        <TagEntry icon="/icons/costume.png" label="衣装" onClick={onSettings} />
+        <TagEntry icon="/icons/settings.png" label="設定" onClick={onSettings} />
+      </nav>
 
       {resume && (
-        <button className="club-resume" onClick={onResume}>
+        <button type="button" className="home2-resume" onClick={onResume}>
           <span><strong>続きから</strong><span>{resume.levelName}・{resume.moves}手目まで進んでるよ</span></span>
           <span aria-hidden="true">→</span>
         </button>
       )}
-      <div className="club-actions">
-        <button className="club-play" onClick={onPlay}>
-          <span className="club-play-icon"><ClubMark board /></span>
-          <span className="club-play-copy"><strong>対局する</strong><span>CPU戦・9路盤・約5分</span></span>
-          <span className="club-play-arrow" aria-hidden="true">→</span>
+
+      <div className="home2-pills">
+        <button type="button" className="home2-pill story" onClick={onStory}>
+          <strong>ストーリー</strong><span>{storyText}</span>
         </button>
-        <section className="club-quest" aria-label="部活ミッション">
-          <div className="club-quest-head">
-            <div className="club-quest-icon" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
-                {doneCount === missions.length && missions.length > 0 ? <path d="m8 16 5 5L24 10" strokeWidth="2" /> : <><path d="m16 5 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L16 5Z" strokeLinejoin="round" /><path d="M16 2v1m0 24v3" /></>}
-              </svg>
-            </div>
-            <div>
-              <p className="club-quest-label">部活ミッション</p>
-              <p className="club-quest-reward">{rewardText}</p>
-            </div>
-            <span className="club-quest-count" aria-label={`${missions.length}件中${doneCount}件達成`}>{doneCount} / {missions.length}</span>
-          </div>
-          {([
-            ['今日', daily],
-            ['今週', weekly],
-          ] as const).map(([label, list]) => (
-            <div className="club-quest-group" key={label}>
-              <p className="club-quest-group-label">{label}</p>
-              <ul className="club-quest-list">
-                {list.map((m) => (
-                  <li key={m.id} className={m.done ? 'club-quest-item is-done' : 'club-quest-item'}>
-                    <span className="club-quest-check" aria-hidden="true">{m.done ? '✓' : ''}</span>
-                    <span className="club-quest-item-name">{m.name}</span>
-                    <span className="club-quest-item-count">{m.progress} / {m.target}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
+        <button type="button" className="home2-pill" onClick={() => setMissionsOpen(true)}>
+          <strong>部活ミッション</strong><span>{doneCount} / {missions.length} 達成</span>
+        </button>
       </div>
-      <button className="club-story" onClick={onStory}>
-        <span><strong>ストーリー</strong><span>{storyText}</span></span>
-        <span aria-hidden="true">→</span>
+
+      <button type="button" className="unlock" onClick={onSettings}
+        aria-label={nextUnlock ? `解放まであと${nextUnlock.target - nextUnlock.current}${unlockUnit}。設定で石スキンを見る` : '石スキンは全部解放済み。設定で着せ替え'}>
+        <span className="unlockface" aria-hidden="true">
+          <img src="/character.png" alt="" width={463} height={1100} /><i>✦</i>
+        </span>
+        <span className="unlockbody">
+          <span className="unlocktext">
+            {nextUnlock
+              ? <>あと<b>{nextUnlock.target - nextUnlock.current}{unlockUnit}</b>で「{nextUnlock.item.name}」が解放</>
+              : <>石スキンは<b>全部解放済み</b>！着せ替えできるよ</>}
+          </span>
+          <span className="bar" aria-hidden="true"><i style={{ width: `${unlockPct}%` }} /></span>
+        </span>
+        <span className="unlockgift" aria-hidden="true"><img src="/icons/gift.png" alt="" width={111} height={114} /></span>
       </button>
-      <button className="club-records" onClick={onRecords}>
-        <span><strong>棋譜</strong><span>{recordCount > 0 ? `保存した対局が${recordCount}局あるよ。振り返ってみよう` : '対局を終えると棋譜が残るよ'}</span></span>
-        <span aria-hidden="true">→</span>
+
+      <button type="button" className="playimg" onClick={onPlay} aria-label="対局する。9路盤・約5分">
+        <img src="/icons/play.png" alt="" width={630} height={246} />
+        <span className="playcaption">9路盤・約5分</span>
       </button>
+
+      <nav className="tabs" aria-label="下部タブ">
+        <TabEntry icon="/icons/home-oval.png" iconClass="taboval" label="ホーム" current />
+        <TabEntry icon="/icons/costume-oval.png" iconClass="taboval" label="ストーリー" onClick={onStory} />
+        <TabEntry icon="/icons/record.png" iconClass="tabtag" label="記録" onClick={onRecords} />
+        <TabEntry icon="/icons/gear.png" iconClass="tabround" label="設定" onClick={onSettings} />
+      </nav>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      {missionsOpen && (
+        <div className="home2-sheet-backdrop" onClick={() => setMissionsOpen(false)}>
+          <section className="home2-sheet" aria-label="部活ミッション" onClick={(e) => e.stopPropagation()}>
+            <div className="club-quest-head">
+              <div>
+                <p className="club-quest-label">部活ミッション</p>
+                <p className="club-quest-reward">
+                  {nextUnlock
+                    ? `報酬：${nextUnlock.item.name}（${nextUnlock.item.condition.replace('と解放', '')}・あと${nextUnlock.target - nextUnlock.current}）`
+                    : '石スキンは全部解放済み！設定で着せ替えできるよ'}
+                </p>
+              </div>
+              <span className="club-quest-count">{doneCount} / {missions.length}</span>
+              <button type="button" className="home2-sheet-close" onClick={() => setMissionsOpen(false)} aria-label="閉じる">✕</button>
+            </div>
+            {([
+              ['今日', daily],
+              ['今週', weekly],
+            ] as const).map(([label, list]) => (
+              <div className="club-quest-group" key={label}>
+                <p className="club-quest-group-label">{label}</p>
+                <ul className="club-quest-list">
+                  {list.map((m) => (
+                    <li key={m.id} className={m.done ? 'club-quest-item is-done' : 'club-quest-item'}>
+                      <span className="club-quest-check" aria-hidden="true">{m.done ? '✓' : ''}</span>
+                      <span className="club-quest-item-name">{m.name}</span>
+                      <span className="club-quest-item-count">{m.progress} / {m.target}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
     </main>
   )
 }
