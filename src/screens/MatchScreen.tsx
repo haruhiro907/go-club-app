@@ -48,10 +48,11 @@ export default function MatchScreen({
     <div className="boardwrap">
       <Board board={board} lastMove={lastMove} candidates={candidates}
         ownership={ownership} atariOwnership={liveOwnership}
-        showAtari highlights={highlights} onTap={onTap} />
+        showAtari showDead={!!ownership} highlights={highlights} onTap={onTap} />
     </div>
     <div className="score">
       ● 黒の取石 {captures[1]}　・　○ 白の取石 {captures[2]}
+      {ownership && <span>　！取られそう　◎取れる　✕死に石</span>}
     </div>
     {(evaluating || kataStatus === 'loading' || kataStatus === 'error') && (
       <div className="kata-status">

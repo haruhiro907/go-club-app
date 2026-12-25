@@ -5,6 +5,7 @@ import {
   KOMI,
   boardAt,
   candidateChoose,
+  scoreBreakdownText,
   stateAt,
   tryMove,
   type Color,
@@ -332,9 +333,8 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
     if (inStudy) {
       if (studyMsg) return studyMsg
       const s = studyEval?.scoreBlack ?? fallbackScore(study.board)
-      const lead = s >= 0 ? `黒が${s.toFixed(1)}目リード` : `白が${Math.abs(s).toFixed(1)}目リード`
       return studyMoves?.length
-        ? `検討中だよ。今の形勢は${lead}。${study.pla === 1 ? '黒' : '白'}の番だね`
+        ? `検討中だよ。今の形勢は${scoreBreakdownText(s)}。${study.pla === 1 ? '黒' : '白'}の番だね`
         : '検討モードだよ。盤面をタップして石を置いてみて'
     }
     if (showCandidates && candidateList.length) {
@@ -371,8 +371,6 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
     goTo(Math.round(ratio * total))
   }
 
-  const scoreLabel = (v: number) =>
-    v >= 0 ? `黒+${v.toFixed(1)}目` : `白+${Math.abs(v).toFixed(1)}目`
 
   if (total === 0) {
     return (
@@ -401,9 +399,10 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
           {inStudy ? `検討中・${studyMoves?.length ?? 0}手` : `${revIdx}手目 / 全${total}手`}
         </span>
         <span className="review-chip">
-          形勢 {scoreLabel(inStudy ? (studyEval?.scoreBlack ?? fallbackScore(study.board)) : score)}
+          形勢 {scoreBreakdownText(inStudy ? (studyEval?.scoreBlack ?? fallbackScore(study.board)) : score)}
           {!inStudy && curEval ? `・黒の勝率${Math.round(curEval.winrateBlack * 100)}%` : ''}
         </span>
+        <span className="review-chip dim">！取られそう　◎取れる　✕死に石</span>
         {!inStudy && revIdx === turning && turning > 0 && (
           <span className="review-chip turning">● 分かれ目</span>
         )}
@@ -419,6 +418,8 @@ export default function ReviewScreen({ history, scoreHist, kataStatus, onHome, o
           lastMove={displayLast}
           candidates={candidateList}
           ownership={displayOwnership}
+          showAtari
+          showDead
           highlights={highlights}
           onTap={inStudy ? tapStudy : undefined}
         />

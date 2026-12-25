@@ -14,6 +14,7 @@ import {
   cpuChoose,
   emptyBoard,
   estimate,
+  scoreBreakdownText,
   tryMove,
   type BoardState,
   type Move,
@@ -203,6 +204,19 @@ export default function App() {
         )
         setSay(refined.text)
         setHighlights(refined.highlights.length ? refined.highlights : null)
+        // 自動表示のアシスト判定（急所1手／二択2手）を候補手リングで出す。
+        // 候補なし・警告時はリングを出さない（！・◎マークは常時表示のまま）。
+        setCandidates(
+          refined.assist
+            ? refined.assist.points.map((pt) => ({
+                ...pt,
+                style:
+                  refined.assist!.kind === 'kyusho'
+                    ? ('kyusho' as const)
+                    : ('choice' as const),
+              }))
+            : [],
+        )
       } catch {
         // 評価に失敗したら簡易評価の実況を出す
         if (histLen === gameRef.current.history.length && !urgent) {
@@ -440,7 +454,6 @@ export default function App() {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
       setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
-      if (c) setHighlights([{ points: [c], tone: 'focus' }])
       setSay(
         c
           ? `${describeCandidate(game.board, c, liveOwnership)}（簡易評価）`
@@ -467,9 +480,12 @@ export default function App() {
           style: hint.kind === 'kyusho' ? ('kyusho' as const) : ('choice' as const),
         })),
       )
-      setHighlights(
-        hint.points.length ? [{ points: hint.points, tone: 'focus' }] : null,
-      )
+      // 候補手リングと重なるので focus ハイライトは出さない。
+      // 危ない石・取れる石の指し示し（danger/chance）は残す。
+      setHighlights((prev) => {
+        const kept = (prev ?? []).filter((h) => h.tone !== 'focus')
+        return kept.length ? kept : null
+      })
       setSay(
         r.candidates.length
           ? describeAssist(game.board, hint, r.ownership)
@@ -478,7 +494,6 @@ export default function App() {
     } catch {
       const c = candidateChoose(game.board, game.ko)
       setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
-      if (c) setHighlights([{ points: [c], tone: 'focus' }])
       setSay(
         c
           ? `${describeCandidate(game.board, c, liveOwnership)}（簡易評価）`
@@ -495,12 +510,7 @@ export default function App() {
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const e = estimate(game.board)
-      setSay(
-        (e >= 0
-          ? `形勢は黒が約${e.toFixed(1)}目リードだよ`
-          : `形勢は白が約${Math.abs(e).toFixed(1)}目リードだよ`) +
-          '（簡易評価）',
-      )
+      setSay(`${scoreBreakdownText(e)}（簡易評価）`)
       return
     }
     const histLen = game.history.length
@@ -510,19 +520,12 @@ export default function App() {
       if (histLen !== game.history.length) return
       setOwnership(r.ownership) // 黒番評価なので黒視点のまま
       setLiveOwnership(r.ownership)
-      const lead =
-        r.scoreLead >= 0
-          ? `黒が${r.scoreLead.toFixed(1)}目リード`
-          : `白が${Math.abs(r.scoreLead).toFixed(1)}目リード`
-      setSay(`黒の勝率${Math.round(r.winrate * 100)}%・${lead}だよ`)
+      setSay(
+        `勝率${Math.round(r.winrate * 100)}%・${scoreBreakdownText(r.scoreLead)}`,
+      )
     } catch {
       const e = estimate(game.board)
-      setSay(
-        (e >= 0
-          ? `形勢は黒が約${e.toFixed(1)}目リードだよ`
-          : `形勢は白が約${Math.abs(e).toFixed(1)}目リードだよ`) +
-          '（簡易評価）',
-      )
+      setSay(`${scoreBreakdownText(e)}（簡易評価）`)
     } finally {
       setEvaluating(false)
     }

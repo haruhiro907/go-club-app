@@ -4,8 +4,9 @@
 // 「序盤/中盤/終盤」のフェーズ名は繰り返さず、状況の説明で伝える。
 //
 // 候補手（ヒント）と実況が矛盾しないよう、どちらも同じ評価結果
-// （EvalInfo / describeCandidate）から文言を作る。実況が勧める場所は
-// 候補手1位のある領域にそろえる。
+// （EvalInfo / classifyAssist）から文言を作る。自動実況の指し示しも
+// 2026-12-25方針に従う: 急所のときだけ1手、二択ならランクなし2手、
+// 候補が割れていれば場所を示さず形勢の概況だけ言う。
 import {
   N,
   estimate,
@@ -29,6 +30,8 @@ export interface Commentary {
   text: string
   // 指し示しは複数出せる（自分の危ない石＋相手の取れる石など）
   highlights: Highlight[]
+  // 自動表示のアシスト判定（急所1手／二択2手）。候補なし・警告時は未設定
+  assist?: AssistHint
   phase: Phase
 }
 
@@ -79,262 +82,128 @@ function pick(lines: string[], moveCount: number): string {
   return lines[i]
 }
 
-// ---- 主戦場の判定 ----
-// 盤面を 上/下/左/右/中央 の5領域に分け、「まだ決まっていない場所」
-// （ownershipが中間の空点、両色に接する境界、候補手の集中、弱い石）が
-// 多い領域を主戦場として言語化する。
-// ただし候補手1位があるときは、実況が勧める場所を候補手1位の領域に
-// そろえる（ヒントと実況で言っていることが食い違わないように）。
-
-type Region = '上' | '下' | '左' | '右' | '中央'
-
-function regionOf(x: number, y: number): Region {
-  const dx = x - 4
-  const dy = y - 4
-  if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) return '中央'
-  if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? '上' : '下'
-  return dx < 0 ? '左' : '右'
-}
-
-const REGION_LABEL: Record<Region, string> = {
-  上: '上側',
-  下: '下側',
-  左: '左側',
-  右: '右側',
-  中央: '中央',
-}
-
-interface RegionScore {
-  region: Region
-  contested: number // まだ決まっていない度合い
-  emptiness: number // 石の少なさ（広い場所）
-  center: Point // 領域の代表点（指し示し用）
-}
-
-function regionScores(board: BoardState, ev: EvalInfo): RegionScore[] {
-  const regions: Region[] = ['上', '下', '左', '右', '中央']
-  const acc = new Map<Region, { contested: number; stones: number; sx: number; sy: number; w: number }>()
-  for (const r of regions) acc.set(r, { contested: 0, stones: 0, sx: 0, sy: 0, w: 0 })
-
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const a = acc.get(regionOf(x, y))!
-      const c = board[y][x]
-      if (c !== 0) {
-        a.stones++
-        continue
-      }
-      // 空点の「決まってなさ」: ownershipが中間ほど高い。
-      // ownershipがなければ、両色の石に接する境界の空点を熱い場所とみなす。
-      let heat: number
-      if (ev.ownership) {
-        heat = 1 - Math.abs(ev.ownership[y * N + x])
-      } else {
-        let touchB = false
-        let touchW = false
-        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
-          if (nx < 0 || nx >= N || ny < 0 || ny >= N) continue
-          if (board[ny][nx] === 1) touchB = true
-          else if (board[ny][nx] === 2) touchW = true
-        }
-        heat = touchB && touchW ? 1 : touchB || touchW ? 0.35 : 0.1
-      }
-      a.contested += heat
-      a.sx += x * heat
-      a.sy += y * heat
-      a.w += heat
-    }
-  }
-  // 候補手が集中している領域は「次に打つべき場所」として重みを足す
-  for (const cand of ev.candidates ?? []) {
-    const a = acc.get(regionOf(cand.x, cand.y))!
-    a.contested += cand.prob * 6
-  }
-  // 弱い石（呼吸点2以下）のある領域も主戦場になりやすい
-  for (const color of [1, 2] as const) {
-    for (const g of groupsOf(board, color)) {
-      if (g.liberties.length > 2) continue
-      if (groupLooksDead(board, g.stones, color, ev.ownership)) continue
-      const cx = g.stones.reduce((s, p) => s + p.x, 0) / g.stones.length
-      const cy = g.stones.reduce((s, p) => s + p.y, 0) / g.stones.length
-      acc.get(regionOf(Math.round(cx), Math.round(cy)))!.contested += 1.5
-    }
-  }
-
-  return regions.map((region) => {
-    const a = acc.get(region)!
-    return {
-      region,
-      contested: a.contested,
-      emptiness: -a.stones,
-      center:
-        a.w > 0
-          ? { x: Math.round(a.sx / a.w), y: Math.round(a.sy / a.w) }
-          : { x: 4, y: 4 },
-    }
-  })
-}
-
-/** 状況を説明して次に狙う場所を提案する一文を作る */
+/**
+ * 状況説明。候補が割れている局面では場所を特定せず、
+ * 形勢の概況だけを言う（2026-12-25方針: 自分で考えさせる）。
+ * 急所・二択の指し示しは makeCommentary 側で判定して出す。
+ */
 function situationLine(
-  board: BoardState,
   phase: Phase,
   ev: EvalInfo,
   moveCount: number,
 ): { text: string; highlights: Highlight[] } {
-  const scores = regionScores(board, ev)
   const lead = ev.scoreLead
-  // 勧める場所は候補手1位の領域にそろえる（ヒントとの矛盾防止）。
-  // 候補手がなければ主戦場判定の結果を使う。
-  const hot = ev.topMove
-    ? scores.find((s) => s.region === regionOf(ev.topMove!.x, ev.topMove!.y))!
-    : [...scores].sort((a, b) => b.contested - a.contested)[0]
-  const label = REGION_LABEL[hot.region]
-  const highlights: Highlight[] = ev.topMove
-    ? [{ points: [ev.topMove], tone: 'focus' }]
-    : []
-
   if (phase === 'opening') {
-    if (ev.topMove) {
-      const place = placeName([ev.topMove])
-      return {
-        text: pick(
-          [
-            `${place}あたり、大きなところからふんわり広げよう`,
-            `${label}が広いね。のびのび構えよう`,
-            `まずは${place}で地の土台を作ろう`,
-            `${label}を広く打って、ゆったり進めよう`,
-          ],
-          moveCount,
-        ),
-        highlights,
-      }
+    return {
+      text: pick(
+        [
+          '隅や辺を広く打っていこう',
+          '大きなところから、ふんわり広げよう',
+          'のびのびと地の土台を作ろう',
+          '広いところを打って、ゆったり進めよう',
+        ],
+        moveCount,
+      ),
+      highlights: [],
     }
-    // 石の少ない側＝まだ広い場所を勧める。同じ側ばかり繰り返さないよう、
-    // 広い上位3領域を手数で回す
-    const openList = [...scores].sort((a, b) => b.emptiness - a.emptiness)
-    const open = openList[Math.floor(moveCount / 2) % Math.min(3, openList.length)]
-    const openLabel = REGION_LABEL[open.region]
-    const text =
-      open.region === '中央'
-        ? pick(
-            [
-              '隅や辺を広く打っていこう',
-              '大きなところから、ふんわり広げよう',
-              'のびのびと地の土台を作ろう',
-            ],
-            moveCount,
-          )
-        : pick(
-            [
-              `${openLabel}はまだ広いよ。大きなところを打とう`,
-              `${openLabel}が空いてるね。広く構えよう`,
-              `${openLabel}でのびのび打てそうだよ`,
-            ],
-            moveCount,
-          )
-    return { text, highlights: [] }
   }
-
   if (phase === 'end') {
     if (lead >= 2.5)
       return {
         text: pick(
           [
-            `少しリードしてるよ。${label}をふんわり守ろう`,
-            `リードしてるね。${label}で無理せず寄せよう`,
-            `このまま丁寧に。${label}の境界を固めよう`,
+            '少しリードしてるよ。無理せず寄せよう',
+            'リードしてるね。このまま丁寧に打とう',
+            'このまま丁寧に。境界を固めよう',
           ],
           moveCount,
         ),
-        highlights,
+        highlights: [],
       }
     if (lead <= -2.5)
       return {
         text: pick(
           [
-            `少し押されてるよ。${label}の寄せで取り返そう`,
-            `まだ取り返せるよ。${label}で1目ずつ得しよう`,
-            `${label}の境界、相手より先に打とう`,
+            '少し押されてるよ。寄せで取り返そう',
+            'まだ取り返せるよ。1目ずつ得しよう',
+            '境界は相手より先に打とう',
           ],
           moveCount,
         ),
-        highlights,
+        highlights: [],
       }
     return {
       text: pick(
         [
-          `${label}の寄せが大事だよ。1目ずつ得しよう`,
-          `残りは${label}あたりだね。境界を丁寧に打とう`,
-          `僅差だね。${label}で大きな寄せを狙おう`,
+          '寄せが大事だよ。1目ずつ得しよう',
+          '境界を丁寧に打とう',
+          '僅差だね。大きな寄せを狙おう',
         ],
         moveCount,
       ),
-      highlights,
+      highlights: [],
     }
   }
-
-  // 中盤: 主戦場を名指しして、形勢に応じた打ち方を添える
+  // 中盤: 形勢の概況だけ言う（場所は示さない）
   if (lead >= 6)
     return {
       text: pick(
         [
-          `だいぶリードしてるよ。${label}をふんわり打てば大丈夫`,
-          `かなり優勢だね。無理に攻めず、${label}で地を固めよう`,
-          `リードは十分。相手に合わせるくらいでいいよ`,
-          `優勢だよ。${label}で守りながら進めよう`,
+          'だいぶリードしてるよ。ふんわり打てば大丈夫',
+          'かなり優勢だね。無理に攻めず地を固めよう',
+          'リードは十分。相手に合わせるくらいでいいよ',
+          '優勢だよ。守りながら進めよう',
         ],
         moveCount,
       ),
-      highlights,
+      highlights: [],
     }
   if (lead >= 2.5)
     return {
       text: pick(
         [
-          `少しリードしてるよ。${label}で無理せず打とう`,
-          `いい流れだね。${label}で堅く進めよう`,
-          `リードを守りつつ、${label}を広げよう`,
+          '少しリードしてるよ。無理せず打とう',
+          'いい流れだね。堅く進めよう',
+          'リードを守りつつ広げよう',
         ],
         moveCount,
       ),
-      highlights,
+      highlights: [],
     }
   if (lead <= -6)
     return {
       text: pick(
         [
-          `ちょっと苦しいけど、${label}が勝負どころだよ`,
-          `劣勢だけど、${label}で大きな手を狙おう`,
-          `ここからだよ。${label}で相手の地を荒らそう`,
+          'ちょっと苦しいけど、まだ勝負はこれからだよ',
+          '劣勢だけど、大きな手を狙おう',
+          'ここからだよ。相手の地を荒らそう',
         ],
         moveCount,
       ),
-      highlights,
+      highlights: [],
     }
   if (lead <= -2.5)
     return {
       text: pick(
         [
-          `少し押されてるよ。${label}の大きなところを狙おう`,
-          `まだまだこれから。${label}で取り返そう`,
-          `${label}が熱いね。攻めの手を打とう`,
+          '少し押されてるよ。大きなところを狙おう',
+          'まだまだこれから。取り返そう',
+          '攻めの手を打とう',
         ],
         moveCount,
       ),
-      highlights,
+      highlights: [],
     }
   return {
     text: pick(
       [
-        `${label}が主戦場だよ。そこを狙おう`,
-        `今は${label}が熱いね。地の境界を意識しよう`,
-        `${label}の境界が大事だよ。大きな一手を打とう`,
-        `互角だね。${label}で主導権を取ろう`,
+        '互角だね。地の境界を意識しよう',
+        '今は互角だよ。大きな一手を打とう',
+        '境界が大事だよ。主導権を取ろう',
       ],
       moveCount,
     ),
-    highlights,
+    highlights: [],
   }
 }
 
@@ -421,7 +290,7 @@ export function describeAssist(
  * 黒番の局面に対するキャラの実況を作る。
  * 優先順位: 自分のアタリと相手のアタリ（両方あれば両方言う）
  *           > 相手の弱い石（狙える）/ 自分の弱い石
- *           > 急所 > 終局提案 > 状況説明＋次に狙う場所
+ *           > 終局提案 > 急所／二択（アシスト判定）> 状況説明（形勢の概況）
  * 死に石・助けても意味がない石には警告を出さない。
  */
 export function makeCommentary(
@@ -614,31 +483,7 @@ export function makeCommentary(
     }
   }
 
-  // 急所（候補手1位への集中）— 良い機能なので維持。
-  // 場所名も言って、候補手表示と一致させる。
-  if (
-    info.candidates &&
-    classifyAssist(info.candidates).kind === 'kyusho' &&
-    phase !== 'opening'
-  ) {
-    const place = info.topMove ? placeName([info.topMove]) : ''
-    return {
-      text: pick(
-        [
-          `ここが急所みたい。${place}を見てみて`,
-          `${place}が急所だよ。ここを打てるかが分かれ目だね`,
-          `勝負どころは${place}だよ。ここを打てるかが分かれ目だね`,
-        ],
-        moveCount,
-      ),
-      highlights: info.topMove
-        ? [{ points: [info.topMove], tone: 'focus' }]
-        : [],
-      phase,
-    }
-  }
-
-  // 盤面がほぼ決まっていたら終局を提案する
+  // 盤面がほぼ決まっていたら終局を提案する（候補手の指し示しより優先）
   if (ownership && moveCount >= 36) {
     let settled = 0
     for (const v of ownership) if (Math.abs(v) > 0.9) settled++
@@ -657,7 +502,38 @@ export function makeCommentary(
     }
   }
 
-  // 状況説明＋次に狙う場所の提案
-  const { text, highlights } = situationLine(board, phase, info, moveCount)
+  // 自動表示にもアシスト新方針を適用する（2026-12-25）。
+  // 急所ならその1手だけ、二択ならランクなし2手を示して考えさせ、
+  // 候補が割れていれば場所を示さず下の状況説明（形勢の概況）に落とす。
+  if (info.candidates?.length) {
+    const hint = classifyAssist(info.candidates)
+    if (hint.kind === 'kyusho') {
+      const place = placeName([hint.points[0]])
+      return {
+        text: pick(
+          [
+            `ここが急所みたい。${place}を見てみて`,
+            `${place}が急所だよ。ここを打てるかが分かれ目だね`,
+            `勝負どころは${place}だよ。ここを打てるかが分かれ目だね`,
+          ],
+          moveCount,
+        ),
+        highlights: [],
+        assist: hint,
+        phase,
+      }
+    }
+    if (hint.kind === 'choice') {
+      return {
+        text: describeAssist(board, hint, ownership),
+        highlights: [],
+        assist: hint,
+        phase,
+      }
+    }
+  }
+
+  // 状況説明（場所は示さず形勢の概況だけ）
+  const { text, highlights } = situationLine(phase, info, moveCount)
   return { text, highlights, phase }
 }

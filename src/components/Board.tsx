@@ -27,6 +27,22 @@ function atariMarks(
   return { danger, chance }
 }
 
+/** 死に石（取られている石）の目印。ownershipで相手地と確定した連。 */
+function deadMarks(
+  board: BoardState,
+  ownershipBlack?: Float32Array | null,
+): Point[] {
+  const dead: Point[] = []
+  for (const color of [1, 2] as const) {
+    for (const g of groupsOf(board, color)) {
+      if (groupLooksDead(board, g.stones, color, ownershipBlack)) {
+        dead.push(...g.stones)
+      }
+    }
+  }
+  return dead
+}
+
 export interface CandidateMark extends Point {
   prob?: number // 候補確率 0..1（KataGo policy）
   // rank=金銀銅（振り返り用）/ kyusho=急所1手 / choice=二択（同格・ランクなし）
@@ -41,6 +57,8 @@ interface Props {
   // 警告マークの死に石判定用 ownership（黒視点）。表示用とは別に常時渡せる
   atariOwnership?: Float32Array | null
   showAtari?: boolean
+  // 死に石（取られている石）に✕マークを付ける（形勢・検討表示用）
+  showDead?: boolean
   // キャラが指し示す場所（危ない石・取れる石・急所）。パルスリングで強調する。
   // 複数同時に出せる（自分の危ない石＋相手の取れる石など）
   highlights?: { points: Point[]; tone: 'danger' | 'chance' | 'focus' }[] | null
@@ -51,7 +69,7 @@ const SIZE = 398
 const PAD = 28
 const STEP = (SIZE - PAD * 2) / (N - 1)
 
-export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, highlights, onTap }: Props) {
+export default function Board({ board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights, onTap }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -330,6 +348,25 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
         ctx.fillText('◎', bx, by + 0.5)
       }
     }
+    if (showDead) {
+      // 死に石は灰色の覆い＋✕で「取られている」ことを示す
+      for (const p of deadMarks(board, atariOwnership ?? ownership)) {
+        const cx = PAD + p.x * STEP
+        const cy = PAD + p.y * STEP
+        ctx.fillStyle = 'rgba(90,90,100,.45)'
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.46, 0, 7)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'
+        ctx.lineWidth = 3.5
+        ctx.lineCap = 'round'
+        const r = STEP * 0.22
+        ctx.beginPath()
+        ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r)
+        ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r)
+        ctx.stroke()
+      }
+    }
     }
     draw()
     const marks = showAtari ? atariMarks(board, atariOwnership ?? ownership) : null
@@ -339,7 +376,7 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
       raf = requestAnimationFrame(loop)
     }
     return () => cancelAnimationFrame(raf)
-  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, highlights])
+  }, [board, lastMove, candidates, ownership, atariOwnership, showAtari, showDead, highlights])
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!onTap) return

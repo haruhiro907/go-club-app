@@ -95,6 +95,21 @@ export function atariPoints(board: BoardState, color: Color): Point[] {
 }
 
 /** 地の簡易計算。黒地−白地（コミ込み）。正なら黒リード。 */
+/**
+ * 目数差（黒視点、コミ込み）から黒・白それぞれの目数を出す。
+ * 盤面81点 = 黒地＋白地、白の合計 = 白地＋コミ6.5目。
+ * 例: 黒32.0目・白25.5目＋コミ6.5目（互角）
+ */
+export function scoreBreakdownText(leadBlack: number): string {
+  const black = (N * N + leadBlack + KOMI) / 2
+  const white = (N * N - leadBlack - KOMI) / 2
+  const lead =
+    leadBlack >= 0
+      ? `黒${leadBlack.toFixed(1)}目リード`
+      : `白${Math.abs(leadBlack).toFixed(1)}目リード`
+  return `黒${black.toFixed(1)}目・白${white.toFixed(1)}目＋コミ${KOMI}目（${lead}）`
+}
+
 export function estimate(board: BoardState): number {
   let black = 0
   let white = KOMI
