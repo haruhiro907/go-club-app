@@ -30,11 +30,12 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, finished, resume, onResume }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, finished, resume, onResume }: {
   line: number
   onTalk: () => void
   onPlay: () => void
   onFeedback: () => void
+  onSettings: () => void
   finished: boolean
   resume: { moves: number; levelName: string } | null
   onResume: () => void
@@ -48,10 +49,15 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, finished,
           <ClubMark />
           <div><b>囲碁部</b><span>GO CLUB</span></div>
         </div>
+        <div className="club-header-actions">
+        <button className="club-settings" onClick={onSettings} aria-label="設定">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.5h3.4l.5 2.6 2.3 1 2.3-1.3 2.4 2.4-1.3 2.3 1 2.3 2.6.5v3.4l-2.6.5-1 2.3 1.3 2.3-2.4 2.4-2.3-1.3-2.3 1-.5 2.6h-3.4l-.5-2.6-2.3-1-2.3 1.3-2.4-2.4 1.3-2.3-1-2.3-2.6-.5v-3.4l2.6-.5 1-2.3L2.8 8.2l2.4-2.4 2.3 1.3 2.3-1Z" transform="scale(.92) translate(1 1)" /><circle cx="12" cy="12" r="3" /></svg>
+        </button>
         <button className="club-feedback" onClick={onFeedback}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" strokeLinejoin="round" /><path d="M8 9h8m-8 3h5" /></svg>
           改善ボックス
         </button>
+        </div>
       </header>
 
       <section className="club-scene" aria-labelledby="club-heading">

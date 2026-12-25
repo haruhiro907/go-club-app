@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { type CandidateMark } from './components/Board'
 import FeedbackBox from './components/FeedbackBox'
+import Settings, { cpuWaitMs, loadCpuSpeed, saveCpuSpeed, type CpuSpeed } from './components/Settings'
 import Onboarding, { shouldShowOnboarding } from './components/Onboarding'
 import HomeScreen, { LINES } from './screens/HomeScreen'
 import ModeScreen, { LEVELS } from './screens/ModeScreen'
@@ -109,6 +110,10 @@ export default function App() {
   const [thinking, setThinking] = useState(false)
   const [confirm, setConfirm] = useState<'pass' | 'resign' | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [cpuSpeed, setCpuSpeed] = useState<CpuSpeed>(loadCpuSpeed)
+  const cpuSpeedRef = useRef(cpuSpeed)
+  cpuSpeedRef.current = cpuSpeed
   // 初回だけ表示する案内（localStorageに表示済みフラグ）
   const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
@@ -278,9 +283,8 @@ export default function App() {
     setThinking(true)
     const seq = ++cpuSeq.current
     void (async () => {
-      // 考えてる感のための最小待ち（評価と並行）。
-      // 「CPUの着手をもう少しゆっくりに」という要望を受けて 450ms → 1100ms に延長。
-      const wait = new Promise((res) => { timer.current = window.setTimeout(res, 1100) })
+      // 考えてる感のための最小待ち（評価と並行）。設定で速さを選べる。
+      const wait = new Promise((res) => { timer.current = window.setTimeout(res, cpuWaitMs(cpuSpeedRef.current)) })
       let pick: Point | null = null
       let decided = false
       if (getKataGoStatus() === 'ready') {
@@ -518,6 +522,7 @@ export default function App() {
           onTalk={() => setLine((current) => (current + 1) % LINES.length)}
           onPlay={() => setScreen('mode')}
           onFeedback={() => setFeedbackOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
           finished={result.text !== ''}
           resume={saved ? { moves: saved.history.length, levelName: LEVELS[saved.level] ?? '' } : null}
           onResume={resumeMatch}
@@ -579,6 +584,13 @@ export default function App() {
         />
       )}
 
+      {settingsOpen && (
+        <Settings
+          speed={cpuSpeed}
+          onChange={(v) => { setCpuSpeed(v); saveCpuSpeed(v) }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {feedbackOpen && (
         <FeedbackBox screen={screen} onClose={() => setFeedbackOpen(false)} />
       )}

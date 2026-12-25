@@ -1,0 +1,12 @@
+/* ---- 設定（2026-12-25） ---- */
+.club-header-actions{display:flex;align-items:center;gap:8px}
+.club-settings{display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0;border:1px solid #a590638c;border-radius:6px;background:#182236;color:var(--club-paper);cursor:pointer}
+.club-settings:hover{background:#263650}
+.club-settings svg{width:20px;height:20px}
+.settings-speeds{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.settings-speeds button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-radius:14px;border:1px solid var(--gold-line);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;text-align:left}
+.settings-speeds button strong{font-size:16px;font-weight:900}
+.settings-speeds button span{font-size:13px;color:var(--text-sub)}
+.settings-speeds button.on{background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700);border-color:var(--gold-300)}
+.settings-speeds button.on span{color:var(--navy-700)}
+.settings-speeds button:active{transform:scale(.98)}
