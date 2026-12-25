@@ -1,0 +1,16 @@
+/* ---- 棋譜一覧（MVP P1、2026-12-25） ---- */
+.records-note{color:var(--text-sub);font-size:13px;margin:-8px 0 14px}
+.records-empty{cursor:default}
+.record-card{display:flex;align-items:center;gap:12px}
+.record-main{flex:1;min-width:0}
+.record-main b{font-size:19px}
+.record-win{color:var(--gold-text)}
+.record-result{margin-left:10px;font-size:15px;font-weight:700;color:var(--text-sub)}
+.record-delete{flex:none;border:1px solid rgba(255,255,255,.35);background:none;color:var(--text-sub);border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer}
+.record-delete:active{transform:scale(.95)}
+
+/* ホームの「棋譜」入口 */
+.club-records{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:14px;padding:14px 20px;border:1.5px solid rgba(201,164,92,.8);border-radius:7px;background:rgba(20,28,48,.92);color:#fff;text-align:left;cursor:pointer}
+.club-records span:first-child{display:grid;gap:2px}
+.club-records strong{font-size:18px}
+.club-records span span{font-size:13px;opacity:.8}

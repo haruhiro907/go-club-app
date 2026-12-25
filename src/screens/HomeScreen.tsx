@@ -30,7 +30,7 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, finished, resume, onResume }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, finished, resume, onResume, onRecords, recordCount }: {
   line: number
   onTalk: () => void
   onPlay: () => void
@@ -39,6 +39,8 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
   finished: boolean
   resume: { moves: number; levelName: string } | null
   onResume: () => void
+  onRecords: () => void
+  recordCount: number
 }) {
   const [portraitMissing, setPortraitMissing] = useState(false)
 
@@ -104,6 +106,10 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
           <span className="club-quest-count" aria-label={finished ? '1局達成' : '0局、目標1局'}>{finished ? '1 / 1' : '0 / 1'}</span>
         </section>
       </div>
+      <button className="club-records" onClick={onRecords}>
+        <span><strong>棋譜</strong><span>{recordCount > 0 ? `保存した対局が${recordCount}局あるよ。振り返ってみよう` : '対局を終えると棋譜が残るよ'}</span></span>
+        <span aria-hidden="true">→</span>
+      </button>
     </main>
   )
 }

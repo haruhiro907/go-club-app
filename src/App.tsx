@@ -9,6 +9,8 @@ import ModeScreen, { LEVELS } from './screens/ModeScreen'
 import MatchScreen from './screens/MatchScreen'
 import EndScreen from './screens/EndScreen'
 import ReviewScreen from './screens/ReviewScreen'
+import RecordsScreen from './screens/RecordsScreen'
+import { addRecord, loadRecords, type GameRecord } from './game/records'
 import {
   candidateChoose,
   cpuChoose,
@@ -39,7 +41,7 @@ import {
   type Phase,
 } from './game/commentary'
 
-type Screen = 'home' | 'mode' | 'match' | 'end' | 'review'
+type Screen = 'home' | 'mode' | 'match' | 'end' | 'review' | 'records'
 
 interface Game {
   board: BoardState
@@ -121,6 +123,11 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(shouldShowOnboarding)
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [saved, setSaved] = useState<SavedGame | null>(loadSave)
+  const [recordCount, setRecordCount] = useState(() => loadRecords().length)
+  // 振り返りの戻り先（終局画面からか、棋譜一覧からか）と再マウント用キー
+  const [reviewFrom, setReviewFrom] = useState<'end' | 'records'>('end')
+  const [reviewKey, setReviewKey] = useState(0)
+  const recordedRef = useRef(false) // 同じ対局を二重に棋譜保存しない
   const gameRef = useRef(game)
   gameRef.current = game
   const sayRef = useRef(say)
@@ -229,6 +236,7 @@ export default function App() {
   }
 
   const startMatch = () => {
+    recordedRef.current = false
     clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
     cpuSeq.current++
@@ -246,6 +254,7 @@ export default function App() {
 
   // 保存された対局へ戻る
   const resumeMatch = () => {
+    recordedRef.current = false
     if (!saved) return
     const g = replayGame(saved.history, saved.scoreHist)
     if (!g) { clearSave(); setSaved(null); return }
@@ -283,6 +292,17 @@ export default function App() {
       }
     }
     if (seq !== cpuSeq.current) return
+    if (!recordedRef.current) {
+      recordedRef.current = true
+      addRecord({
+        level,
+        result: diff >= 0 ? 'win' : 'loss',
+        diff,
+        history: g.history,
+        scoreHist: g.scoreHist,
+      })
+      setRecordCount(loadRecords().length)
+    }
     trackEvent('match_complete', {
       level,
       result: diff >= 0 ? 'win' : 'loss',
@@ -452,6 +472,17 @@ export default function App() {
   }
 
   const resign = () => {
+    if (!recordedRef.current) {
+      recordedRef.current = true
+      addRecord({
+        level,
+        result: 'resign',
+        diff: null,
+        history: game.history,
+        scoreHist: game.scoreHist,
+      })
+      setRecordCount(loadRecords().length)
+    }
     clearSave(); setSaved(null)
     window.clearTimeout(timer.current)
     cpuSeq.current++
@@ -549,6 +580,23 @@ export default function App() {
     }
   }
 
+  // 棋譜一覧から選んだ対局を振り返り画面で再生する
+  const openRecord = (record: GameRecord) => {
+    const g = replayGame(record.history, record.scoreHist)
+    if (!g) return
+    window.clearTimeout(timer.current)
+    cpuSeq.current++
+    recordedRef.current = true // 再生中の対局を再保存しない
+    setLevel(record.level)
+    setGame(g)
+    clearAssist(); setLiveOwnership(null); evalCache.current = null
+    setHighlights(null); setThinking(false)
+    setReviewFrom('records')
+    setReviewKey((k) => k + 1)
+    trackEvent('review_view', { level: record.level, moves: record.history.length })
+    setScreen('review')
+  }
+
   return (
     <div className={screen === 'home' ? 'phone phone--club' : 'phone'}>
       {screen === 'home' && (
@@ -561,6 +609,8 @@ export default function App() {
           finished={result.text !== ''}
           resume={saved ? { moves: saved.history.length, levelName: LEVELS[saved.level] ?? '' } : null}
           onResume={resumeMatch}
+          onRecords={() => { setRecordCount(loadRecords().length); setScreen('records') }}
+          recordCount={recordCount}
         />
       )}
 
@@ -602,19 +652,27 @@ export default function App() {
       {screen === 'end' && (
         <EndScreen
           result={result}
-          onReview={() => { trackEvent('review_view', { level, moves: game.history.length }); setScreen('review') }}
+          onReview={() => { trackEvent('review_view', { level, moves: game.history.length }); setReviewFrom('end'); setReviewKey((k) => k + 1); setScreen('review') }}
           onRematch={startMatch}
           onFeedback={() => setFeedbackOpen(true)}
           onHome={() => setScreen('home')}
         />
       )}
 
+      {screen === 'records' && (
+        <RecordsScreen
+          onHome={() => { setRecordCount(loadRecords().length); setScreen('home') }}
+          onOpen={openRecord}
+        />
+      )}
+
       {screen === 'review' && (
         <ReviewScreen
+          key={reviewKey}
           history={game.history}
           scoreHist={game.scoreHist}
           kataStatus={kataStatus}
-          onHome={() => setScreen('home')}
+          onHome={() => setScreen(reviewFrom === 'records' ? 'records' : 'home')}
           onRematch={startMatch}
         />
       )}
