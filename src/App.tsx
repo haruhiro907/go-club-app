@@ -22,7 +22,6 @@ import {
 import {
   chooseCpuMove,
   evaluate,
-  evaluateCandidates,
   getKataGoStatus,
   preloadKataGo,
   scoreFromOwnership,
@@ -30,6 +29,8 @@ import {
   type KataGoStatus,
 } from './game/katago'
 import {
+  classifyAssist,
+  describeAssist,
   describeCandidate,
   makeCommentary,
   type Highlight,
@@ -429,13 +430,16 @@ export default function App() {
     setScreen('end')
   }
 
-  // 「候補手」: KataGo候補手（上位3手）。未読み込み・失敗時は簡易評価にフォールバック
+  // 「候補手」: ニューラルネット1回分の policy 確率で判定する（2026-12-25方針）。
+  // 1位がずば抜けていれば急所として1手、同率くらいならランクなしの二択、
+  // どれも似ていれば候補を出さず自分で考えさせる。ランダム性は入れない。
+  // 危ない石・取れる石のマークは常時表示のまま。
   const think = async () => {
     if (thinking || evaluating) return
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
-      setCandidates(c ? [c] : [])
+      setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
       if (c) setHighlights([{ points: [c], tone: 'focus' }])
       setSay(
         c
@@ -447,23 +451,33 @@ export default function App() {
     const histLen = game.history.length
     setEvaluating(true)
     try {
-      // 候補手は1手先まで評価して並べ替える（寄せの精度対策）
-      const { base, candidates: top, passRecommended } =
-        await evaluateCandidates(game.board, 1, game.history, game.ko)
+      const r = await evaluateBlack(game)
       if (histLen !== game.history.length) return
-      setCandidates(top)
-      setLiveOwnership(base.ownership)
-      setSay(
-        passRecommended
-          ? 'もう大きなところはなさそう。パスで終局してもいいよ'
-          : top.length
-            ? describeCandidate(game.board, top[0], base.ownership)
-            : '打てるところがないみたい',
+      setLiveOwnership(r.ownership)
+      if (r.passProb > 0.35) {
+        setCandidates([])
+        setHighlights(null)
+        setSay('もう大きなところはなさそう。パスで終局してもいいよ')
+        return
+      }
+      const hint = classifyAssist(r.candidates)
+      setCandidates(
+        hint.points.map((pt) => ({
+          ...pt,
+          style: hint.kind === 'kyusho' ? ('kyusho' as const) : ('choice' as const),
+        })),
       )
-      if (top.length) setHighlights([{ points: [top[0]], tone: 'focus' }])
+      setHighlights(
+        hint.points.length ? [{ points: hint.points, tone: 'focus' }] : null,
+      )
+      setSay(
+        r.candidates.length
+          ? describeAssist(game.board, hint, r.ownership)
+          : '打てるところがないみたい',
+      )
     } catch {
       const c = candidateChoose(game.board, game.ko)
-      setCandidates(c ? [c] : [])
+      setCandidates(c ? [{ ...c, style: 'kyusho' }] : [])
       if (c) setHighlights([{ points: [c], tone: 'focus' }])
       setSay(
         c

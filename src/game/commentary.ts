@@ -356,8 +356,8 @@ export function describeCandidate(
     if (lib.x === top.x && lib.y === top.y) {
       const n = g.stones.length
       return n >= 2
-        ? `金色の1位は${place}。◎の白石${n}個を取れる手だよ！`
-        : `金色の1位は${place}。◎の白石を取れる手だよ！`
+        ? `ここが急所！${place}で◎の白石${n}個を取れるよ！`
+        : `ここが急所！${place}で◎の白石を取れるよ！`
     }
   }
   // 候補手が自分のアタリ石を助ける手なら、その旨を言う
@@ -366,10 +366,55 @@ export function describeCandidate(
     if (groupLooksDead(board, g.stones, 1, ownership) || groupIsAlive(board, g.stones, 1)) continue
     const lib = g.liberties[0]
     if (lib.x === top.x && lib.y === top.y) {
-      return `金色の1位は${place}。危ない黒石を助ける手だよ`
+      return `ここが急所！${place}で危ない黒石を助けられるよ`
     }
   }
-  return `金色の1位、${place}がおすすめだよ`
+  return `ここが急所！${place}が分かれ目だよ`
+}
+
+/**
+ * アシスト候補手の判定（2026-12-25方針）。
+ * ニューラルネット1回分の policy 確率だけで決め、ランダム性は入れない。
+ * - 急所: 1位が40%以上かつ2位の2倍以上 → その1手だけ示す
+ * - 二択: 1位と2位の比が2倍未満で合計40%以上 → ランク付けせず2手を示す
+ *   （急所の「2倍以上」と補完関係にして、判定の隙間を作らない）
+ * - 候補なし: どれも似た確率 → 示さず自分で考えさせる
+ * 危ない石・取れる石のマークはこの判定と無関係に常時表示する。
+ */
+export type AssistKind = 'kyusho' | 'choice' | 'none'
+export interface AssistHint {
+  kind: AssistKind
+  points: { x: number; y: number; prob: number }[]
+}
+export function classifyAssist(
+  candidates: { x: number; y: number; prob: number }[],
+): AssistHint {
+  const [top, second] = candidates
+  if (!top) return { kind: 'none', points: [] }
+  if (top.prob >= 0.4 && (!second || top.prob >= second.prob * 2)) {
+    return { kind: 'kyusho', points: [top] }
+  }
+  if (second && top.prob < second.prob * 2 && top.prob + second.prob >= 0.4) {
+    return { kind: 'choice', points: [top, second] }
+  }
+  return { kind: 'none', points: [] }
+}
+
+/** アシスト判定に合わせたキャラの言葉（急所／二択／自分で考えよう） */
+export function describeAssist(
+  board: BoardState,
+  hint: AssistHint,
+  ownership?: Float32Array | null,
+): string {
+  if (hint.kind === 'kyusho') return describeCandidate(board, hint.points[0], ownership)
+  if (hint.kind === 'choice') {
+    const a = placeName([hint.points[0]])
+    const b = placeName([hint.points[1]])
+    return a === b
+      ? `この二択だね！${a}の2つの手、どっちがいいと思う？`
+      : `この二択だね！${a}と${b}、どっちがいいと思う？`
+  }
+  return 'ここは候補が割れてるよ。自分で考えてみよう！'
 }
 
 /**
@@ -572,17 +617,17 @@ export function makeCommentary(
   // 急所（候補手1位への集中）— 良い機能なので維持。
   // 場所名も言って、候補手表示と一致させる。
   if (
-    info.topProb !== undefined &&
-    info.topProb >= 0.5 &&
+    info.candidates &&
+    classifyAssist(info.candidates).kind === 'kyusho' &&
     phase !== 'opening'
   ) {
     const place = info.topMove ? placeName([info.topMove]) : ''
     return {
       text: pick(
         [
-          `ここが急所みたい。${place}の候補手を見てみて`,
+          `ここが急所みたい。${place}を見てみて`,
           `${place}が急所だよ。ここを打てるかが分かれ目だね`,
-          `勝負どころは${place}だよ。候補手で確かめてみて`,
+          `勝負どころは${place}だよ。ここを打てるかが分かれ目だね`,
         ],
         moveCount,
       ),

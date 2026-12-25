@@ -28,7 +28,9 @@ function atariMarks(
 }
 
 export interface CandidateMark extends Point {
-  prob?: number // 候補確率 0..1（KataGo policy）。あれば%表示
+  prob?: number // 候補確率 0..1（KataGo policy）
+  // rank=金銀銅（振り返り用）/ kyusho=急所1手 / choice=二択（同格・ランクなし）
+  style?: 'rank' | 'kyusho' | 'choice'
 }
 
 interface Props {
@@ -143,8 +145,33 @@ export default function Board({ board, lastMove, candidates, ownership, atariOwn
       ctx.arc(PAD + lastMove.x * STEP, PAD + lastMove.y * STEP, STEP * 0.3, 0, 7)
       ctx.stroke()
     }
-    if (candidates?.length) {
-      // 1位・2位・3位がひと目で分かるランクデザイン（金・銀・銅メダル）
+    if (candidates?.some((c) => c.style === 'kyusho' || c.style === 'choice')) {
+      // 対局中アシスト: 急所は金の1手、二択は同格の2手（順位バッジなし）
+      for (const c of candidates) {
+        const cx = PAD + c.x * STEP
+        const cy = PAD + c.y * STEP
+        const kyusho = c.style === 'kyusho'
+        const ring = kyusho ? '#ffd94d' : '#3fd9b6'
+        ctx.strokeStyle = ring
+        ctx.lineWidth = 4.5
+        ctx.shadowColor = ring
+        ctx.shadowBlur = 14
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.44, 0, 7)
+        ctx.stroke()
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(cx, cy, STEP * 0.32, 0, 7)
+        ctx.stroke()
+        ctx.shadowBlur = 0
+        ctx.fillStyle = ring
+        ctx.font = kyusho ? 'bold 17px sans-serif' : 'bold 19px sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(kyusho ? '✦' : '?', cx, cy)
+      }
+    } else if (candidates?.length) {
+      // 1位・2位・3位がひと目で分かるランクデザイン（金・銀・銅メダル、振り返り用）
       const medals = [
         { ring: '#ffd94d', badge: '#e3b954', text: '#3a2a08', r: 0.44, glow: 16 },
         { ring: '#e8edf5', badge: '#c3ccd9', text: '#2c3442', r: 0.39, glow: 8 },
