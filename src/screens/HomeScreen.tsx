@@ -31,7 +31,7 @@ function ClubMark({ board = false }: { board?: boolean }) {
   )
 }
 
-export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount, rewardText }: {
+export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSettings, missions, resume, onResume, onRecords, recordCount, rewardText, onStory, storyText }: {
   line: number
   onTalk: () => void
   onPlay: () => void
@@ -43,6 +43,8 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
   onRecords: () => void
   recordCount: number
   rewardText: string
+  onStory: () => void
+  storyText: string
 }) {
   const daily = missions.filter((m) => m.period === 'daily')
   const weekly = missions.filter((m) => m.period === 'weekly')
@@ -133,6 +135,10 @@ export default function HomeScreen({ line, onTalk, onPlay, onFeedback, onSetting
           ))}
         </section>
       </div>
+      <button className="club-story" onClick={onStory}>
+        <span><strong>ストーリー</strong><span>{storyText}</span></span>
+        <span aria-hidden="true">→</span>
+      </button>
       <button className="club-records" onClick={onRecords}>
         <span><strong>棋譜</strong><span>{recordCount > 0 ? `保存した対局が${recordCount}局あるよ。振り返ってみよう` : '対局を終えると棋譜が残るよ'}</span></span>
         <span aria-hidden="true">→</span>

@@ -10,6 +10,8 @@ import MatchScreen from './screens/MatchScreen'
 import EndScreen from './screens/EndScreen'
 import ReviewScreen from './screens/ReviewScreen'
 import RecordsScreen from './screens/RecordsScreen'
+import StoryScreen from './screens/StoryScreen'
+import { loadStoryProgress, storyHomeText, type StoryProgress } from './game/story'
 import { addRecord, loadRecords, type GameRecord } from './game/records'
 import { computeMissions, recordMissionEvent, type Mission } from './game/missions'
 import {
@@ -49,7 +51,7 @@ import {
   type Phase,
 } from './game/commentary'
 
-type Screen = 'home' | 'mode' | 'match' | 'end' | 'review' | 'records'
+type Screen = 'home' | 'mode' | 'match' | 'end' | 'review' | 'records' | 'story'
 
 interface Game {
   board: BoardState
@@ -132,6 +134,7 @@ export default function App() {
   const [result, setResult] = useState({ title: '対局終了', text: '' })
   const [saved, setSaved] = useState<SavedGame | null>(loadSave)
   const [recordCount, setRecordCount] = useState(() => loadRecords().length)
+  const [storyProgress, setStoryProgress] = useState<StoryProgress>(loadStoryProgress)
   // 部活ミッション。初回計算で既に達成している分は褒め表示を出さない
   const [missions, setMissions] = useState<Mission[]>(() => computeMissions(loadRecords()).missions)
   const [missionPraise, setMissionPraise] = useState<string | null>(null)
@@ -662,6 +665,8 @@ export default function App() {
           onRecords={() => { setRecordCount(loadRecords().length); setScreen('records') }}
           recordCount={recordCount}
           rewardText={nextUnlockText(unlocks)}
+          onStory={() => { setStoryProgress(loadStoryProgress()); setScreen('story') }}
+          storyText={storyHomeText(storyProgress)}
         />
       )}
 
@@ -708,6 +713,16 @@ export default function App() {
           onRematch={startMatch}
           onFeedback={() => setFeedbackOpen(true)}
           onHome={() => setScreen('home')}
+        />
+      )}
+
+      {screen === 'story' && (
+        <StoryScreen
+          progress={storyProgress}
+          onProgress={setStoryProgress}
+          onHome={() => setScreen('home')}
+          onPlayCpu={() => { setLevel(0); setScreen('mode') }}
+          skin={skin}
         />
       )}
 

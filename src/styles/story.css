@@ -1,0 +1,49 @@
+/* ---- ストーリーモード（チュートリアル、2026-12-25） ---- */
+.story-screen{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%,var(--navy-600),#0a1428 70%);overflow-y:auto;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.story-head{display:flex;align-items:center;gap:12px;padding:14px 16px 4px}
+.story-head-title{display:flex;align-items:baseline;gap:10px}
+.story-head-title b{font-size:20px;color:var(--gold-text)}
+.story-head-title span{font-size:12.5px;font-weight:700;color:var(--text-sub)}
+.story-chapters{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
+.story-chapters::-webkit-scrollbar{display:none}
+.story-chip{flex:none;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(201,164,92,.55);background:rgba(255,255,255,.06);color:var(--text-sub);font-size:13px;font-weight:800;cursor:pointer}
+.story-chip span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.12);font-size:11.5px}
+.story-chip.is-current{border-color:var(--gold-line);background:linear-gradient(180deg,var(--gold-400),var(--gold-500));color:var(--navy-700)}
+.story-chip.is-current span{background:rgba(13,21,38,.18)}
+.story-chip.is-done{color:var(--gold-text)}
+.story-chip.is-done span{background:rgba(227,185,84,.25);color:var(--gold-300)}
+.story-chip.is-locked{opacity:.45;cursor:default}
+.story-stage{position:relative;margin:10px 12px 0;padding:14px 12px 16px;border:1.5px solid rgba(201,164,92,.7);border-radius:20px;overflow:hidden;background:linear-gradient(180deg,rgba(29,50,96,.92),rgba(13,21,38,.96))}
+.story-room{position:absolute;inset:0;opacity:.28;pointer-events:none}
+.story-room img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.story-stage>*:not(.story-room){position:relative}
+.story-chapter-label{display:flex;align-items:baseline;gap:10px;font-size:19px;font-weight:900;color:var(--gold-text)}
+.story-chapter-label span{font-size:12.5px;font-weight:700;color:var(--text-sub)}
+.story-progress{display:flex;gap:5px;margin:10px 0 12px}
+.story-progress span{flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.16)}
+.story-progress span.on{background:linear-gradient(90deg,var(--gold-600),var(--gold-400))}
+.story-talk{display:flex;align-items:stretch;gap:10px}
+.story-talk .facewrap{width:76px;height:76px}
+.story-talk .facewrap img{width:210%;left:-55%;top:-54%}
+.story-talk .say{display:flex;align-items:center;font-size:15.5px;line-height:1.55;min-height:76px}
+.story-board{margin:14px 0 0}
+.story-actions{margin-top:16px;display:grid;gap:10px}
+.story-next{padding:15px;border-radius:14px;font-weight:900;font-size:17px;cursor:pointer;color:var(--navy-700);background:linear-gradient(180deg,var(--gold-400),var(--gold-500));border:2px solid var(--gold-300);box-shadow:0 8px 22px rgba(227,185,84,.3)}
+.story-next:active{transform:scale(.98)}
+.story-sub{padding:12px;border-radius:14px;font-weight:800;font-size:15px;cursor:pointer;color:#fff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.4)}
+.story-sub:active{transform:scale(.98)}
+.story-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.story-choice{padding:15px 6px;border-radius:14px;font-weight:900;font-size:17px;cursor:pointer;color:#fff;background:rgba(255,255,255,.08);border:1.5px solid var(--gold-line)}
+.story-choice:active{transform:scale(.96);background:rgba(227,185,84,.25)}
+.story-task-note{text-align:center;color:var(--gold-text);font-weight:800;font-size:14.5px;padding:6px 0 2px;animation:story-note-pulse 1.6s ease-in-out infinite}
+@keyframes story-note-pulse{0%,100%{opacity:.65}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.story-task-note{animation:none}}
+
+/* ホームの「ストーリー」入口 */
+.club-story{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:14px;padding:14px 20px;border:1.5px solid rgba(63,217,182,.75);border-radius:7px;background:linear-gradient(135deg,rgba(16,60,52,.94),rgba(20,28,48,.94));color:#fff;text-align:left;cursor:pointer}
+.club-story span:first-child{display:grid;gap:2px}
+.club-story strong{font-size:18px;color:#a9f0dc}
+.club-story span span{font-size:13px;opacity:.85}
+.club-story:active{transform:scale(.99)}
+.story-chip.is-current.is-done{color:var(--navy-700)}
+.story-chip.is-current.is-done span{background:rgba(13,21,38,.18);color:var(--navy-700)}
