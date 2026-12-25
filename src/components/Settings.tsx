@@ -56,6 +56,10 @@ export default function Settings({ speed, onChange, onClose }: Props) {
           ))}
         </div>
         <p className="feedback-note">選んだ速さは次回も保持されるよ</p>
+        <p className="feedback-note">
+          開発の参考に、対局の開始・終了や振り返りの表示などを
+          個人を特定しない形で数えています。
+        </p>
       </div>
     </div>
   )

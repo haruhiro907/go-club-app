@@ -30,6 +30,7 @@ import {
   subscribeKataGoStatus,
   type KataGoStatus,
 } from './game/katago'
+import { trackEvent } from './game/analytics'
 import {
   describeCandidate,
   makeCommentary,
@@ -239,6 +240,7 @@ export default function App() {
     setHighlights(null)
     lastPhase.current = 'opening'
     setSay('よろしくね！隅や辺を広く打っていこう')
+    trackEvent('match_start', { level })
     setScreen('match')
   }
 
@@ -281,6 +283,11 @@ export default function App() {
       }
     }
     if (seq !== cpuSeq.current) return
+    trackEvent('match_complete', {
+      level,
+      result: diff >= 0 ? 'win' : 'loss',
+      moves: g.history.length,
+    })
     const abs = Math.abs(diff).toFixed(1)
     const note = judgedByKata ? '（KataGo判定）' : ''
     setResult(
@@ -449,6 +456,7 @@ export default function App() {
     window.clearTimeout(timer.current)
     cpuSeq.current++
     setThinking(false)
+    trackEvent('match_complete', { level, result: 'resign', moves: game.history.length })
     setResult({ title: '投了', text: 'おつかれさま。良かった手も振り返って、次に活かそう！' })
     setScreen('end')
   }
@@ -459,6 +467,7 @@ export default function App() {
   // 危ない石・取れる石のマークは常時表示のまま。
   const think = async () => {
     if (thinking || evaluating) return
+    trackEvent('assist_candidates', { level })
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const c = candidateChoose(game.board, game.ko)
@@ -515,6 +524,7 @@ export default function App() {
   // 「形勢」: KataGoの勝率・目数差＋ownershipで陣地を色付け。フォールバックあり
   const look = async () => {
     if (thinking || evaluating) return
+    trackEvent('assist_look', { level })
     if (kataStatus !== 'ready') {
       void preloadKataGo()
       const e = estimate(game.board)
@@ -592,7 +602,7 @@ export default function App() {
       {screen === 'end' && (
         <EndScreen
           result={result}
-          onReview={() => setScreen('review')}
+          onReview={() => { trackEvent('review_view', { level, moves: game.history.length }); setScreen('review') }}
           onRematch={startMatch}
           onFeedback={() => setFeedbackOpen(true)}
           onHome={() => setScreen('home')}

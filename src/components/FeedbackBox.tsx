@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { trackEvent } from '../game/analytics'
 
 const TYPES = ['バグ', '要望', '感想', 'その他'] as const
 type FeedbackType = (typeof TYPES)[number]
@@ -48,8 +49,13 @@ export default function FeedbackBox({ screen, onClose }: Props) {
           website,
         }),
       })
-      const data = (await r.json().catch(() => null)) as { ok?: boolean } | null
+      const data = (await r.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+      if (r.status === 429 || data?.error === 'rate_limited') {
+        setError('短い時間にたくさん送ってくれたみたい。少し待ってから、もう一度試してね')
+        return
+      }
       if (!r.ok || !data?.ok) throw new Error('send_failed')
+      trackEvent('feedback_submit', { type, screen })
       setDone(true)
     } catch {
       setError('送信できなかったみたい。通信を確認して、もう一度試してね')
@@ -130,7 +136,7 @@ export default function FeedbackBox({ screen, onClose }: Props) {
               className="feedback-input"
               value={contact}
               maxLength={100}
-              placeholder="返事がほしいときだけ書いてね"
+              placeholder="書かなくても大丈夫。公開される場合があるよ"
               onChange={(e) => setContact(e.target.value)}
             />
 
@@ -151,6 +157,8 @@ export default function FeedbackBox({ screen, onClose }: Props) {
             </button>
             <p className="feedback-note">
               開いている画面名（{SCREEN_LABELS[screen] ?? screen}）も一緒に送られます。
+              送信内容は開発の記録として公開される場合があります。
+              メールアドレスや電話番号などの個人情報は書かないでね。
             </p>
           </>
         )}

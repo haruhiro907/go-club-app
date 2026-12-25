@@ -18,6 +18,32 @@ const MAX_BODY = 1000
 const MAX_CONTACT = 100
 const REPO = 'haruhiro907/go-club-app'
 
+// レート制限（同一IPから10分に5件まで、MVP P0）。
+// サーバーレス関数のインスタンス内メモリなので厳密ではないが、
+// 連投・荒らしでIssueが大量に立つ事態を抑える。
+const RATE_LIMIT = 5
+const RATE_WINDOW_MS = 10 * 60_000
+const hits = new Map()
+
+function clientIp(req) {
+  const fwd = req.headers?.['x-forwarded-for']
+  if (typeof fwd === 'string' && fwd) return fwd.split(',')[0].trim()
+  return req.socket?.remoteAddress ?? 'unknown'
+}
+
+function rateLimited(ip) {
+  const now = Date.now()
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS)
+  if (list.length >= RATE_LIMIT) {
+    hits.set(ip, list)
+    return true
+  }
+  list.push(now)
+  hits.set(ip, list)
+  if (hits.size > 1000) hits.clear()
+  return false
+}
+
 function issueTitle(entry) {
   const firstLine = entry.body.split('\n')[0].trim()
   const summary = firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine
@@ -83,6 +109,10 @@ export default async function handler(req, res) {
     }
   }
   data = data ?? {}
+
+  if (rateLimited(clientIp(req))) {
+    return res.status(429).json({ ok: false, error: 'rate_limited' })
+  }
 
   // ハニーポット（人間には見えない欄）。埋まっていたらbotとして黙って成功扱い
   if (typeof data.website === 'string' && data.website.trim() !== '') {
